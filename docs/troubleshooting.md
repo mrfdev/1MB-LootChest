@@ -37,13 +37,13 @@ AutoSell exemption to items after a player collects them.
 
 ## Hologram Is Missing
 
-- Confirm CMI and CMILib both enabled before LootChest. Check their versions
-  against the [tested pairs](integrations.md#cmi-and-cmilib).
+- Confirm CMI and CMILib are both enabled. The [integration guide](integrations.md#cmi-and-cmilib)
+  lists previously verified pairs.
 - Confirm `UseHologram: true`.
 - Run `/lc reload`, then `/lc respawnall`.
 - Run `/lc info` and check the `Holograms` status line.
-- Look for `CMI and CMILib are not both enabled` or
-  `LootChest holograms disabled after CMI error`.
+- Check the startup log for the dependency or hologram API failure reported by
+  LootChest.
 - Use `/lc setholo <name> <text>`; `none`, `_`, and blank-like values disable it.
 
 ## Particle Is Missing

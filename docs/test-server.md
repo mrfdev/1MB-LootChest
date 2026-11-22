@@ -156,19 +156,26 @@ and configuration under `servers/Paper-26.3/disposable-cmi/`.
 
 ```bash
 ./scripts/smoke-paper-26.3.py --cmi-holograms \
-  --paper-jar /path/to/Paper-26.3-256.jar --paper-build 256 \
-  --paper-commit 1eda666 --paper-sha256 c86baf83b1fb0eb0d572f39484c242210896c6adf9cc9342d5c16c4de70c9bdc \
-  --cmi-jar /path/to/CMI-9.8.11.2.jar --cmi-version 9.8.11.2 \
+  --paper-jar /path/to/paper-26.3-257.jar --paper-build 257 \
+  --paper-commit d81ca50 --paper-sha256 64a5bd44910cb982b2648e9a35036cc95a6de4d561e15812aecf5411f84f7b01 \
+  --cmi-jar /path/to/CMI-9.8.12.0.jar --cmi-version 9.8.12.0 \
   --cmilib-jar /path/to/CMILib1.6.1.3.jar --cmilib-version 1.6.1.3 \
   target/1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar
 ```
 
 Run `./mvnw clean verify` first to compile the test probe. Use the artifact's
-original filename and pass `--expect-untested-warning` when reproducing the
-warning with an older artifact. The runner verifies the installed versions,
-exact CMI registry membership, countdown updates, despawn, reload, respawn,
-two cold boots, and removal before CMI disables. Results and both boot logs
-are saved under `target/smoke-paper-26.3/`.
+original filename. The runner verifies the installed versions, exact CMI
+registry membership, countdown updates, despawn, reload, respawn, two cold
+boots, and removal before CMI disables. A working pair outside the release
+metadata should pass the same run without a version-pair warning. Results and
+both boot logs are saved under `target/smoke-paper-26.3/`.
+
+For the failure check, use `--cmi-holograms --fail-cmi-hook` with the same
+Paper and CMILib options. The harness supplies an enabled test CMI plugin
+whose hologram API cannot link. For the missing-dependencies check, use
+`--without-integrations` with only the same Paper options to create a fresh
+standalone instance. Both profiles keep `UseHologram: true` and check that
+LootChest reports its fallback and continues normal chest operation.
 
 Add `--client-witness` for in-game checks. Join `127.0.0.1:32951` on each boot
 as `LootChestViewer`. The runner moves the player to the representative chest

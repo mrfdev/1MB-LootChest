@@ -5,7 +5,8 @@ build 230, commit `3dc612feb28e`, tested on Paper 26.3 build 207 and tagged
 `1mb-lootchest-v2.5.9.3-build230-approved`. See the
 [approval record](releases/compatibility-2026-10-20.md#approval-record) for its
 artifact identity. Build 232 is the current candidate, compiled against Paper
-26.3 build 241 with additional CMI compatibility coverage on Paper build 256.
+26.3 build 241 with additional CMI compatibility coverage on Paper builds 256
+and 257.
 Manual gameplay approval remains pending. Development and candidate testing
 happen on a `codex/<feature>` branch. Source approval and deployment are separate.
 

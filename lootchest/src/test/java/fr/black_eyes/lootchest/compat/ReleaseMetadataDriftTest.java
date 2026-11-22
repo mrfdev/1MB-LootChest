@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -24,7 +25,7 @@ import fr.black_eyes.lootchest.BuildInfo;
 
 class ReleaseMetadataDriftTest {
     @Test
-    void hologramCompatibilityRequiresAnExactTestedPair() throws IOException {
+    void releaseMetadataRecordsAndDocumentsExactTestedPairs() throws IOException {
         Properties release = loadReleaseProperties();
         String primaryCmi = required(release, "cmi.tested");
         String primaryCmiLib = required(release, "cmilib.tested");
@@ -33,17 +34,14 @@ class ReleaseMetadataDriftTest {
         var additionalPairs = Arrays.stream(required(release, "cmi.tested.additional").split(","))
                 .map(String::strip).toList();
 
-        assertTrue(build.isTestedCmiPair(primaryCmi, primaryCmiLib));
-        for (String pair : additionalPairs) {
+        var expectedPairs = Stream.concat(Stream.of(primaryCmi + "/" + primaryCmiLib), additionalPairs.stream())
+                .toList();
+        assertEquals(expectedPairs, build.cmiTestedPairs());
+        for (String pair : expectedPairs) {
             String[] versions = pair.split("/", -1);
             assertEquals(2, versions.length, pair);
-            assertTrue(build.isTestedCmiPair(versions[0], versions[1]), pair);
-            assertEquals(primaryCmiLib.equals(versions[1]) || additionalPairs.contains(primaryCmi + "/" + versions[1]),
-                    build.isTestedCmiPair(primaryCmi, versions[1]));
-            assertEquals(primaryCmi.equals(versions[0]) || additionalPairs.contains(versions[0] + "/" + primaryCmiLib),
-                    build.isTestedCmiPair(versions[0], primaryCmiLib));
             assertContains(integrations, "| `" + versions[0] + "` | `" + versions[1] + "` |",
-                    "documented additional CMI/CMILib pair");
+                    "documented CMI/CMILib pair");
         }
     }
 

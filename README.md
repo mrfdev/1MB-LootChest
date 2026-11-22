@@ -23,7 +23,7 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 | Plugin version | `2.5.9.3` |
 | Candidate build | `232` |
 | Main command | `/lootchest`, alias `/lc` |
-| Holograms | Optional, with either [tested CMI/CMILib pair](docs/integrations.md#cmi-and-cmilib) |
+| Holograms | Optional, with enabled CMI and CMILib and a working hologram API. See [tested versions](docs/integrations.md#cmi-and-cmilib). |
 
 ## Features
 
@@ -50,6 +50,7 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 - [Local build and JDK setup](docs/build.md)
 - [Integrations](docs/integrations.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [CMI hologram verification on Paper 257](docs/releases/cmi-holograms-2026-11-22.md)
 - [CMI hologram verification on Paper 256](docs/releases/cmi-holograms-2026-11-19.md)
 - [AutoSell protection and Paper 241 verification](docs/releases/autosell-2026-11-04.md)
 - [October 2026 compatibility checks and in-game test steps](docs/releases/compatibility-2026-10-20.md)
@@ -76,7 +77,8 @@ to a live server. The previous approved Paper 26.2 build 225 remains a rollback
 artifact; older snapshots and build 224 are historical releases.
 
 Build 231 added the Oracle 25/27 workflow, AutoSell protection and Paper 26.3
-build 241 pins. Build 232 adds the CMI/CMILib pair verified on Paper build 256.
+build 241 pins. Build 232 enables CMI holograms based on the available API and
+records compatibility checks on Paper 26.3 builds 256 and 257.
 Manual gameplay approval remains pending. The earlier 26.2 snapshot is
 `v2.5.9.2-paper-26.2`; see the
 [snapshot evidence](docs/releases/paper-26.2-snapshot.md). The stopped instance at

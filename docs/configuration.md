@@ -28,7 +28,7 @@ Bukkit object that cannot be deserialized is still a document-level load failure
 | `Debug` | `false` | Log verbose Lootbox diagnostic details. |
 | `ConsoleMessages` | `true` | Enable normal plugin startup/status messages. |
 | `Cooldown_Before_Plugin_Start` | `0` | Delay chest loading, in seconds, to allow worlds to load. |
-| `UseHologram` | `true` | Request CMI holograms. They are disabled safely when CMI is unavailable. |
+| `UseHologram` | `true` | Request CMI holograms. Lootbox retains this preference when the integration is unavailable and retries it on reload. |
 | `Hologram_distance_to_chest` | `1` | Vertical hologram offset. |
 | `RemoveEmptyChests` | `true` | Remove the physical container when it is closed empty. |
 | `RemoveChestAfterFirstOpening` | `false` | Remove the physical container after its first completed opening. |

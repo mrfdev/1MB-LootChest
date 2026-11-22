@@ -9,6 +9,7 @@ import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
@@ -79,6 +80,15 @@ public final class PaperRuntimeProbe extends JavaPlugin {
                     AutoSellRuntimeChecks.run(this, LootChestAPI.getLootChest(FIXTURE));
                     getLogger().info("PROBE PASS AutoSell collection safety");
                 }
+                case "fallback" -> {
+                    verifyFallback(false);
+                    getLogger().info("PROBE PASS fallback chest, loot, respawn timer and particles");
+                }
+                case "fallback-despawned" -> {
+                    verifyFallback(true);
+                    getLogger().info("PROBE PASS fallback effects empty after despawn");
+                }
+                case "fallback-timer" -> verifyFallbackTimer();
                 case "holograms", "despawned", "timer", "arm-shutdown" -> {
                     check(Bukkit.getPluginManager().isPluginEnabled("CMI")
                                     && Bukkit.getPluginManager().isPluginEnabled("CMILib"),
@@ -170,6 +180,54 @@ public final class PaperRuntimeProbe extends JavaPlugin {
         check(expected[0].equals(chest.getInv().getItem(0)), "Delivery modified the reward template");
     }
 
+    private static Lootchest verifyFallback(boolean despawned) {
+        Main plugin = Main.getInstance();
+        check(Main.configs.usehologram && !plugin.isCmiHologramsAvailable(),
+                "Expected a configured hologram preference and an unavailable integration");
+        check(plugin.getTaskRegistry().hasTask("particles"), "Fallback stopped the particle task");
+        for (Lootchest chest : LootChestAPI.getAllLootChests().values()) {
+            check(!chest.getHologram().isActive() && !chest.getHologram().isExpectedActive()
+                            && !plugin.getTaskRegistry().hasTask("hologram-timer:" + chest.getName()),
+                    "Fallback retained a hologram or countdown: " + chest.getName());
+            check(LootChestUtils.hasRespawnTask(chest), "Fallback lost a chest respawn task: " + chest.getName());
+        }
+
+        Lootchest fixture = Objects.requireNonNull(LootChestAPI.getLootChest(FIXTURE));
+        Block block = fixture.getActualLocation().getBlock();
+        Particle particle = plugin.getPart().get(fixture.getParticleLocation());
+        if (despawned) {
+            check(block.getType().isAir() && particle == null, "Despawn left the chest or its particle behind");
+        } else {
+            check(block.getType() == Material.CHEST && particle == Particle.FLAME,
+                    "Fallback lost the chest or its configured particle");
+            Inventory physical = ((Container) block.getState()).getInventory();
+            Inventory delivery = Bukkit.createInventory(null, 27);
+            LootChestUtils.fillInventory(fixture, delivery, true, null);
+            ItemStack loot = ItemStack.of(Material.COBBLESTONE);
+            check(loot.equals(fixture.getInv().getItem(0)) && loot.equals(physical.getItem(0))
+                            && loot.equals(delivery.getItem(0)), "Fallback lost or changed the fixture loot");
+        }
+        return fixture;
+    }
+
+    private void verifyFallbackTimer() {
+        Lootchest fixture = verifyFallback(false);
+        Block block = fixture.getActualLocation().getBlock();
+        ((Container) block.getState()).getInventory().clear(0);
+        long nearRespawn = System.currentTimeMillis() - (fixture.getTime() * 60 - 1) * 1000;
+        fixture.setLastReset(nearRespawn);
+        LootChestUtils.scheduleReSpawn(fixture);
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            try {
+                check(fixture.getLastReset() > nearRespawn, "Scheduled fallback respawn did not advance the clock");
+                verifyFallback(false);
+                getLogger().info("PROBE PASS fallback scheduled respawn restored loot and effects");
+            } catch (Throwable failure) {
+                getLogger().log(Level.SEVERE, "PROBE FAIL fallback timer", failure);
+            }
+        }, 180L);
+    }
+
     private static ItemStack[] expectedItems() {
         ItemStack tool = ItemStack.of(Material.DIAMOND_SWORD);
         tool.editMeta(meta -> {
@@ -224,7 +282,7 @@ public final class PaperRuntimeProbe extends JavaPlugin {
                 fixture.getHologram().remove();
                 particles.remove(particleLocation);
                 fixture.reactivateEffects();
-                if (Main.configs.usehologram) {
+                if (Main.getInstance().isCmiHologramsAvailable()) {
                     CmiChecks.verifyFixtureRegistration(fixture, state);
                 } else {
                     check(!fixture.getHologram().isActive(),
@@ -273,7 +331,7 @@ public final class PaperRuntimeProbe extends JavaPlugin {
         private static void run(PaperRuntimeProbe probe, String operation, Integer expectedCount)
                 throws InvalidConfigurationException {
             var manager = com.Zrips.CMI.CMI.getInstance().getHologramManager();
-            check(manager != null && Main.configs.usehologram, "CMI integration is unavailable");
+            check(manager != null && Main.getInstance().isCmiHologramsAvailable(), "CMI integration is unavailable");
             if (operation.equals("arm-shutdown")) {
                 armShutdown(probe);
                 return;

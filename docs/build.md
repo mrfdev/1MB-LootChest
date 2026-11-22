@@ -1,6 +1,8 @@
 # Local build and JDK setup
 
 The current candidate is build 232 on Paper 26.3 STABLE build 241. The
+[Paper 257 compatibility record](releases/cmi-holograms-2026-11-22.md) covers the
+latest build and smoke verification. The
 [2026-11-17 verification](#oracle-jdk-patch-verification-on-2026-11-17) records
 the prior build 231 results. The
 [AutoSell verification record](releases/autosell-2026-11-04.md) covers the

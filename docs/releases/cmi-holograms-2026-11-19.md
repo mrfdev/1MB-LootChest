@@ -1,5 +1,8 @@
 # CMI hologram compatibility on Paper 26.3 build 256
 
+This record describes the November 19 artifacts. The current build 232
+verification is in the [Paper 257 record](cmi-holograms-2026-11-22.md).
+
 The 2026-11-19 check used the production LootChest build `2.5.9.3-231`, clean
 source `fe314dd3b3ea`, on a fresh, loopback-only Paper server. Read-only SHA-256
 checks matched all four local inputs to the installed production JARs. The

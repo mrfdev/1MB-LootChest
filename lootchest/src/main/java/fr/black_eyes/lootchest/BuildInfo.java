@@ -64,10 +64,6 @@ public record BuildInfo(
 				UNKNOWN, UNKNOWN, List.of(), UNKNOWN);
 	}
 
-	public boolean isTestedCmiPair(String cmiVersion, String cmiLibVersion) {
-		return cmiTestedPairs.contains(cmiVersion + "/" + cmiLibVersion);
-	}
-
 	public String sourceDisplay() {
 		return sourceCommit + (sourceDirty ? "-dirty" : "");
 	}
