@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke the pinned project-local Paper 26.3 instance, never the shared server."""
+"""Smoke local Paper 26.3 with the maintained or a fresh CMI test fixture."""
 import datetime
 import argparse
 from contextlib import contextmanager
@@ -18,11 +18,22 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 
-from oracle_jdks import java_properties, resolve_jdk
+from oracle_jdks import JAVA_OPTION_VARIABLES, java_properties, resolve_jdk
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTANCE = ROOT / 'servers/Paper-26.3'
 ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]')
+CMI_ACTIVE = 26
+CMI_DEFERRED = 4
+DEFERRED_WORLD = 'unloaded_halloween_fixture'
+FIXTURE_BOUNDS = '0 -48 47 -17'
+CMI_UNTESTED = 'CMI holograms are running with an unvalidated version pair.'
+CMI_FALLBACK = 'LootChest will continue without holograms.'
+BROKEN_CMI_VERSION = '0.0.0'
+AUTOSELL_PLUGIN = '1MB-CMIAPI-AutoSell'
+AUTOSELL_CORE = '1MB-CMIAPI-Lib'
+INTEGRATION_PLUGINS = {AUTOSELL_PLUGIN, AUTOSELL_CORE, 'Bolt', 'Multiverse-Core',
+                       'LuckPerms', 'PlaceholderAPI', 'Vault'}
 
 
 def require(condition, message):
@@ -140,14 +151,20 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def free_ports(ports):
+def free_ports(ports, *, allow_time_wait=False):
     held = []
     try:
         for port in ports:
             for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
                 sock = socket.socket(socket.AF_INET, kind)
                 held.append(sock)
+                if allow_time_wait and kind == socket.SOCK_STREAM:
+                    # A disconnected witness can leave a closed TCP connection
+                    # in TIME_WAIT. A new listener must still bind successfully.
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 sock.bind(('0.0.0.0', port))
+                if allow_time_wait and kind == socket.SOCK_STREAM:
+                    sock.listen()
     finally:
         for sock in held:
             sock.close()
@@ -163,34 +180,289 @@ def stopped():
             'Local instance has open files or its stopped state cannot be verified')
 
 
+def cmi_fixture():
+    lines = ['chests:']
+    for number in range(CMI_ACTIVE + CMI_DEFERRED):
+        name = 'stable_smoke_metadata' if number == 0 else f'cmi_smoke_{number:02}'
+        deferred = number >= CMI_ACTIVE
+        world = DEFERRED_WORLD if deferred else 'spawn'
+        label = 'Smoke Chest Alpha' if number == 0 else f'Smoke Chest {number:02}'
+        x, z = (8, -40) if number == 0 else (24 + 4 * ((number - 1) % 5),
+                                               -48 + 4 * ((number - 1) // 5))
+        # Write all persisted fields before inventory. LootChest replaces the
+        # inventory section when saving, so it remains last after both boots.
+        lines.extend((f'  {name}:', '    type: CHEST', '    direction: SOUTH',
+                      f'    holo: {label}', '    time: 60', '    randomradius: 0',
+                      '    position:', f'      world: {world}', f'      x: {x}',
+                      '      y: 200', f'      z: {z}', '      pitch: 0.0', '      yaw: 0.0',
+                      '    chance:', "      '0': 100", '    fall: false', '    respawn_cmd: false',
+                      '    respawn_natural: false', '    take_message: false', '    protectionTime: 0',
+                      '    lastreset: 0', f'    particle: {"FLAME" if number == 0 else "Disabled"}',
+                      '    maxFilledSlots: 0',
+                      '    inventory:', "      '0':", '        ==: org.bukkit.inventory.ItemStack',
+                      '        DataVersion: 5023', '        id: minecraft:cobblestone',
+                      '        count: 1', '        schema_version: 1'))
+    return '\n'.join(lines) + '\n'
+
+
+def require_plugin_version(jar, name, version):
+    require(identity(jar) == name, f'Expected {name} plugin: {jar}')
+    with zipfile.ZipFile(jar) as zipped:
+        descriptor = next(zipped.read(path).decode() for path in ('plugin.yml', 'paper-plugin.yml')
+                          if path in zipped.namelist())
+    match = re.search(r'^version:[ \t]*[\'\"]?([0-9A-Za-z._+-]+)[\'\"]?[ \t\r]*$',
+                      descriptor, re.MULTILINE)
+    require(match and version == match[1], f'Expected {name} version {version} in {jar}')
+    return sha256(jar)
+
+
+def validate_integrations(coordinates):
+    integrations = {}
+    for name, version, path in coordinates:
+        require(name in INTEGRATION_PLUGINS, f'Unsupported disposable integration: {name}')
+        require(name not in integrations, f'Duplicate disposable integration: {name}')
+        jar = Path(path).resolve()
+        integrations[name] = (jar, version, require_plugin_version(jar, name, version))
+    if AUTOSELL_PLUGIN in integrations:
+        require(AUTOSELL_CORE in integrations and integrations[AUTOSELL_CORE][1] == integrations[AUTOSELL_PLUGIN][1],
+                'AutoSell requires the matching Core fixture JAR')
+    return integrations
+
+
+def install_broken_cmi(plugins):
+    classes = ROOT / 'lootchest/target/test-classes'
+    main = 'fr.black_eyes.lootchest.compat.BrokenCmiPlugin'
+    compiled = Path(main.replace('.', '/') + '.class')
+    require((classes / compiled).is_file(), 'Run ./mvnw clean verify to compile the failed-hook fixture')
+    jar = plugins / 'CMI-broken-api.jar'
+    with zipfile.ZipFile(jar, 'x', zipfile.ZIP_DEFLATED) as zipped:
+        zipped.write(classes / compiled, compiled)
+        zipped.writestr('plugin.yml', f'''name: CMI
+version: '{BROKEN_CMI_VERSION}'
+main: {main}
+api-version: '26.3'
+depend: [CMILib]
+''')
+    return jar
+
+
+def is_listed_cmi_pair(release, cmi, cmilib):
+    primary = f"{release.get('cmi.tested')}/{release.get('cmilib.tested')}"
+    additional = release.get('cmi.tested.additional', '').split(',')
+    return f'{cmi}/{cmilib}' in {primary, *(pair.strip() for pair in additional)}
+
+
+def validate_cmi_artifact(release):
+    # The focused profile accepts an archived artifact even when the checkout
+    # has since advanced. Validate the artifact's own compile coordinates.
+    build = release.get('paper.build', '')
+    require(release.get('paper.target') == '26.3' and release.get('paper.channel') == 'STABLE'
+            and build.isdigit() and int(build) >= 241
+            and release.get('paper.api') == f'26.3.build.{build}-stable'
+            and release.get('java.target') == '25',
+            'Expected artifact metadata for stable Paper 26.3 and Java 25')
+    require(re.fullmatch(r'[0-9a-f]{12,40}', release.get('source.commit', ''))
+            and release.get('source.dirty') in ('true', 'false')
+            and release.get('build.number', '').isdigit()
+            and re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,}', release.get('plugin.version', '')),
+            'Expected a version, build number and Git source in artifact metadata')
+
+
+def run_disposable_smoke(args, jdk, jar, artifact_sha, release, runtime):
+    require(args.paper_build.isdigit() and int(args.paper_build) >= 241
+            and re.fullmatch(r'[0-9a-f]{7,40}', args.paper_commit)
+            and re.fullmatch(r'[0-9a-f]{64}', args.paper_sha256),
+            'Supply the exact stable Paper build, Git hash and published SHA-256')
+    require(sha256(args.paper_jar) == args.paper_sha256, 'Paper server checksum mismatch')
+    integrations = validate_integrations(args.integration)
+    cmi_enabled = not (args.without_integrations or args.fail_cmi_hook)
+    if args.without_integrations:
+        profile = 'standalone'
+    elif args.fail_cmi_hook:
+        profile = 'cmi-failed-hook'
+    elif integrations:
+        profile = 'cmi-integrated'
+    else:
+        profile = 'cmi-holograms'
+    cmi_sha = require_plugin_version(args.cmi_jar, 'CMI', args.cmi_version) if args.cmi_jar else None
+    cmilib_sha = require_plugin_version(args.cmilib_jar, 'CMILib', args.cmilib_version) if args.cmilib_jar else None
+    env = {name: value for name, value in os.environ.items() if name not in JAVA_OPTION_VARIABLES}
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+    logdir = ROOT / 'target/smoke-paper-26.3' / f'{profile}-{stamp}'
+    fixtures = INSTANCE / 'disposable-cmi'
+    require(fixtures.resolve() == fixtures, 'Refuse a symlinked fixture directory')
+    instance = fixtures / stamp
+    ports = (32951, 32952, 32953)
+    with (ROOT / 'servers/.lootchest-paper-26.3-smoke.lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        free_ports(ports, allow_time_wait=True)
+        logdir.mkdir(parents=True)
+        print(f'[smoke] {profile} fixture: {instance}\n[smoke] Evidence: {logdir}', flush=True)
+        plugins = instance / 'plugins'
+        data_dir = plugins / 'LootChest'
+        data_dir.mkdir(parents=True)
+        paper = instance / f'Paper-26.3-{args.paper_build}.jar'
+        for source, copy, digest in ((args.paper_jar, paper, args.paper_sha256),
+                                     (args.cmi_jar, plugins / 'CMI.jar', cmi_sha),
+                                     (args.cmilib_jar, plugins / 'CMILib.jar', cmilib_sha),
+                                     (jar, plugins / jar.name, artifact_sha),
+                                     *((source, plugins / f'{name}.jar', digest)
+                                       for name, (source, _, digest) in integrations.items())):
+            if source is None:
+                continue
+            shutil.copy2(source, copy)
+            require(sha256(copy) == digest, f'Fixture JAR checksum mismatch: {copy}')
+        if args.fail_cmi_hook:
+            cmi_sha = sha256(install_broken_cmi(plugins))
+        # Only reuse the upstream Minecraft binary. Paperclip verifies its own
+        # expected checksum. Worlds and plugin directories are generated fresh.
+        vanilla = INSTANCE / 'cache/mojang_26.3.jar'
+        if vanilla.is_file():
+            (instance / 'cache').mkdir()
+            shutil.copy2(vanilla, instance / 'cache' / vanilla.name)
+        (instance / 'eula.txt').write_text('eula=true\n')
+        (instance / 'server.properties').write_text(
+            f'server-ip=127.0.0.1\nserver-port={ports[0]}\nquery.port={ports[1]}\nrcon.port={ports[2]}\n'
+            'enable-rcon=false\nenable-query=false\nmanagement-server-enabled=false\n'
+            f'online-mode={str(not args.client_witness).lower()}\nenforce-secure-profile=false\nwhite-list=true\n'
+            'view-distance=4\nsimulation-distance=4\nlevel-name=spawn\nlevel-seed=1\n'
+            'level-type=minecraft:flat\n'
+            'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1}]}\n'
+            'generate-structures=false\nspawn-protection=0\n'
+            'pause-when-empty-seconds=-1\ndifficulty=peaceful\n')
+        if args.client_witness:
+            (instance / 'whitelist.json').write_text(json.dumps([
+                {'name': 'LootChestViewer', 'uuid': 'fdd9ca9a-9b6e-3cdd-bf8b-6e543c330610'},
+            ]) + '\n')
+        (data_dir / 'config.yml').write_text(
+            'UseHologram: true\nHologram_distance_to_chest: 1.2\nParticles:\n  enable: true\n'
+            'Timer_on_hologram:\n  Show_Timer_On_Hologram: true\n'
+            "  Hours_Separator: 'h '\n  Minutes_Separator: 'm '\n  Seconds_Separator: 's'\n"
+            "  Format: '%Hologram %Hours%Hsep%Minutes%Msep%Seconds%Ssep'\n")
+        (data_dir / 'data.yml').write_text(cmi_fixture())
+        (logdir / 'lootchest-build.properties').write_text(''.join(f'{key}={value}\n'
+                                                                for key, value in release.items()))
+        (logdir / 'java-version.txt').write_text(''.join(f'{key}={value}\n'
+                                                       for key, value in runtime.items()))
+        saved = []
+        with installed_probe(plugins):
+            for boot in (1, 2):
+                raw = logdir / f'boot-{boot}.raw.log'
+                with raw.open('w') as output:
+                    run_boot(output, raw, boot, env, None, release, plugins, args.without_integrations,
+                             runtime['java.vm.version'], instance=instance,
+                             launch=[str(jdk / 'bin/java'), '-Xms512M', '-Xmx1536M',
+                                     '-Dlootchest.smoke=true', '-jar', paper.name, 'nogui'],
+                             disposable_profile=args, integrations=integrations)
+                require(re.search(r'^UseHologram: true\s*$', (data_dir / 'config.yml').read_text(), re.MULTILINE),
+                        'The saved hologram preference changed')
+                data = (data_dir / 'data.yml').read_text()
+                (logdir / f'data-after-boot-{boot}.yml').write_text(data)
+                saved.append(persisted_definitions(data))
+                free_ports(ports, allow_time_wait=True)
+                for file in (plugins / 'CMI').rglob('*'):
+                    if file.is_file() and file.name.lower() in ('holograms.yml', 'holograms.yaml'):
+                        require('lootchest-' not in file.read_text().lower(), 'CMI persisted a LootChest hologram')
+        require(saved[0] == saved[1], 'Saved definitions changed across the cold restart')
+        (logdir / 'result.json').write_text(json.dumps({
+            'result': 'PASS', 'profile': profile, 'artifact': jar.name, 'sha256': artifact_sha,
+            'source': release['source.commit'], 'dirty': release['source.dirty'],
+            'paper': f'26.3-{args.paper_build}-STABLE ({args.paper_commit})',
+            'paper_sha256': args.paper_sha256, 'compiled_against': release['paper.api'],
+            'cmi': BROKEN_CMI_VERSION if args.fail_cmi_hook else args.cmi_version, 'cmi_sha256': cmi_sha,
+            'cmi_synthetic': args.fail_cmi_hook,
+            'cmilib': args.cmilib_version, 'cmilib_sha256': cmilib_sha,
+            'listed_pair': (is_listed_cmi_pair(release, args.cmi_version, args.cmilib_version)
+                            if cmi_enabled else None),
+            'integrations': {name: {'version': version, 'sha256': digest, 'enabled_on_both_boots': True}
+                             for name, (_, version, digest) in integrations.items()},
+            'java_home': str(jdk), 'java_version': runtime['java.version'],
+            'java_vendor': runtime['java.vendor'], 'instance': str(instance), 'ports': ports,
+            'startup': f'{CMI_ACTIVE} active / {CMI_ACTIVE + CMI_DEFERRED} saved; '
+                       f'{CMI_DEFERRED} deferred for an unloaded world',
+            'cold_boots': 2,
+            'holograms': ('exact registry membership after startup, reload, respawn and cold restart; '
+                          'countdown changed in place; zero after despawn and before CMI shutdown'
+                          if cmi_enabled else
+                          'unavailable; one warning per boot; preference, loot, respawn and particles verified'),
+            'autosell': ('collection safety probe passed with actual Core/AutoSell and synthetic Java/Bedrock players'
+                         if AUTOSELL_PLUGIN in integrations else None),
+            'bolt': ('private lock denied synthetic guest opens and breaks without changing loot on both boots'
+                     if 'Bolt' in integrations else None),
+            'multiverse': ('creation and LootChest reload activated the four deferred definitions; '
+                           'all four deferred again on cold startup with world auto-load disabled'
+                           if 'Multiverse-Core' in integrations else None),
+            'untested_pair_warning': args.expect_untested_warning,
+            'client_witness': [path.read_text().strip() for path in sorted(logdir.glob('*.observed.txt'))],
+        }, indent=2) + '\n')
+        print(f'[smoke] PASS; {profile} lifecycle, cold restart and clean stops. Evidence: {logdir}', flush=True)
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('jar', type=Path)
-    parser.add_argument('--without-integrations', action='store_true',
-                        help='Temporarily archive optional plugin JARs and test the standalone fallback')
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument('--without-integrations', action='store_true',
+                         help='Test the standalone fallback; supply Paper coordinates for a fresh fixture')
+    profile.add_argument('--cmi-holograms', action='store_true',
+                         help='Verify an exact CMI pair and Paper build with a fresh synthetic fixture')
+    parser.add_argument('--fail-cmi-hook', action='store_true',
+                        help='Replace CMI with a test plugin that enables without supplying the hologram API')
+    for name in ('paper-jar', 'cmi-jar', 'cmilib-jar'):
+        parser.add_argument(f'--{name}', type=Path)
+    for name in ('paper-build', 'paper-commit', 'paper-sha256', 'cmi-version', 'cmilib-version'):
+        parser.add_argument(f'--{name}')
+    parser.add_argument('--client-witness', action='store_true',
+                        help='Allow the loopback LootChestViewer and pause between CMI stages')
+    parser.add_argument('--expect-untested-warning', action='store_true',
+                        help='Require the unvalidated-pair warning with this artifact and runtime pair')
+    parser.add_argument('--integration', action='append', nargs=3, default=[], metavar=('NAME', 'VERSION', 'JAR'),
+                        help='Also exercise an explicit plugin in the fresh CMI fixture; may be repeated')
     args = parser.parse_args()
+    paper_options = (args.paper_jar, args.paper_build, args.paper_commit, args.paper_sha256)
+    cmi_options = (args.cmi_jar, args.cmi_version)
+    cmilib_options = (args.cmilib_jar, args.cmilib_version)
+    if args.cmi_holograms or any(paper_options):
+        if not (args.cmi_holograms or args.without_integrations) or not all(paper_options):
+            parser.error('a disposable profile requires --cmi-holograms or --without-integrations and all Paper coordinates')
+    if args.cmi_holograms:
+        if not all(cmilib_options):
+            parser.error('the CMI profile needs both CMILib coordinates')
+        if args.fail_cmi_hook:
+            if any(cmi_options) or args.client_witness or args.expect_untested_warning:
+                parser.error('--fail-cmi-hook supplies its own CMI fixture and does not display holograms')
+        elif not all(cmi_options):
+            parser.error('the CMI profile needs both CMI coordinates')
+    elif any(cmi_options + cmilib_options) or args.client_witness or args.expect_untested_warning or args.fail_cmi_hook:
+        parser.error('the CMI options require --cmi-holograms')
+    if args.integration and (not args.cmi_holograms or args.fail_cmi_hook):
+        parser.error('--integration requires the working disposable --cmi-holograms profile')
     jdk = resolve_jdk(27, 'ONE_MB_TEST_JAVA_HOME')
     runtime_properties = java_properties(jdk)
     require(INSTANCE.is_dir() and INSTANCE.resolve() == INSTANCE,
             'Prepare the separate project-local Paper-26.3 directory first')
-    props = {n.tag.rsplit('}', 1)[-1]: n.text for n in
-             ET.parse(ROOT / 'pom.xml').getroot().find('{*}properties')}
-    validate_target(props)
     jar = args.jar.resolve()
     artifact_sha = sha256(jar)
     with zipfile.ZipFile(jar) as zipped:
         release = properties(zipped.read('lootchest-build.properties').decode())
     require(identity(jar) == 'LootChest', 'Candidate must be the LootChest plugin')
+    require(jar.name == release['artifact.name'], 'Artifact filename mismatch')
+    require(release['source.dirty'] == 'false' or os.environ.get('LOOTCHEST_ALLOW_DIRTY') == '1',
+            'Build from a clean commit; LOOTCHEST_ALLOW_DIRTY=1 is for development only')
+    if args.paper_jar:
+        validate_cmi_artifact(release)
+        run_disposable_smoke(args, jdk, jar, artifact_sha, release, runtime_properties)
+        return
+    props = {n.tag.rsplit('}', 1)[-1]: n.text for n in
+             ET.parse(ROOT / 'pom.xml').getroot().find('{*}properties')}
+    validate_target(props)
     expected = {'plugin.version': 'revision', 'build.number': 'buildNumber',
                 'paper.target': 'paperVersion', 'paper.build': 'paperBuild',
                 'paper.channel': 'paperChannel', 'paper.api': 'paperApiVersion',
                 'java.target': 'maven.compiler.release', 'cmi.tested': 'cmiTestedVersion',
-                'cmilib.tested': 'cmiLibTestedVersion'}
+                'cmilib.tested': 'cmiLibTestedVersion', 'cmi.tested.additional': 'cmiAdditionalTestedPairs'}
     for embedded, prop in expected.items():
         require(release[embedded] == props[prop], f'Metadata mismatch: {embedded}')
-    require(jar.name == release['artifact.name'], 'Artifact filename mismatch')
-    require(release['source.dirty'] == 'false' or os.environ.get('LOOTCHEST_ALLOW_DIRTY') == '1',
-            'Build from a clean commit; LOOTCHEST_ALLOW_DIRTY=1 is for development only')
     server_jar = INSTANCE / f"Paper-26.3-{props['paperBuild']}.jar"
     require(sha256(server_jar) == props['paperSha256'], 'Paper server checksum mismatch')
     require(sorted(INSTANCE.glob('Paper-*.jar')) == [server_jar],
@@ -283,10 +555,100 @@ def run():
         print(f'[smoke] PASS; restart, persistence, clean stops and ports released. Evidence: {logdir}', flush=True)
 
 
-def run_boot(output, raw, boot, env, props, release, plugins, without_integrations, runtime_vm_version):
+def disposable_hologram_status(profile):
+    if profile.without_integrations:
+        return 'unavailable (missing or disabled dependencies) | CMI missing / CMILib missing'
+    if profile.fail_cmi_hook:
+        return f'unavailable (CMI hologram API failed) | CMI {BROKEN_CMI_VERSION} / CMILib {profile.cmilib_version}'
+    versions = f'CMI {profile.cmi_version} / CMILib {profile.cmilib_version}'
+    return versions if profile.expect_untested_warning else f'enabled | {versions}'
+
+
+def run_disposable_lifecycle(command, log, wait_for, evidence, boot, profile):
+    fallback = profile.without_integrations or profile.fail_cmi_hook
+    startup = f'Activated {CMI_ACTIVE} of {CMI_ACTIVE + CMI_DEFERRED} saved LootChests'
+    deferred = f'{CMI_DEFERRED} because a world is unavailable, and failed 0 unexpectedly.'
+    registry = f'PROBE PASS CMI registry, transience and text updates ({CMI_ACTIVE} holograms)'
+    wait_for(startup)
+    require(any(startup in line and f'rejected 0 malformed, deferred {deferred}' in line
+                for line in log().splitlines()), 'Unexpected saved-chest activation result')
+    command('lc help', '/lc help -')
+    command('lc list', 'LootChests:')
+    command(f'execute in minecraft:overworld run forceload add {FIXTURE_BOUNDS}', 'force load')
+    command('lootchestprobe async', 'PROBE PASS async API refused before world access')
+
+    def check_effects():
+        if fallback:
+            command('lootchestprobe fallback', 'PROBE PASS fallback chest, loot, respawn timer and particles')
+        else:
+            command(f'lootchestprobe holograms {CMI_ACTIVE}', registry)
+
+    check_effects()
+    if fallback:
+        command('lootchestprobe fallback-timer', 'PROBE PASS fallback scheduled respawn restored loot and effects')
+    else:
+        command(f'lootchestprobe timer {CMI_ACTIVE}', 'PROBE PASS CMI timer updates and cleanup')
+
+    def witness(stage):
+        if not profile.client_witness:
+            return
+        phase = f'boot-{boot}-{stage}'
+        (evidence / 'client-stage.txt').write_text(phase + '\n')
+        print(f'[smoke] Client witness stage: {phase}', flush=True)
+        observation = evidence / f'{phase}.observed.txt'
+        deadline = time.monotonic() + 360
+        while time.monotonic() < deadline:
+            if observation.is_file() and observation.read_text().strip():
+                return
+            time.sleep(0.5)
+        raise RuntimeError(f'No gameplay observation recorded for {phase}')
+
+    if profile.client_witness:
+        if boot == 1:
+            command('execute in minecraft:overworld run fill 3 199 -45 13 199 -32 minecraft:smooth_stone',
+                    'Successfully filled')
+        (evidence / 'client-stage.txt').write_text(f'boot-{boot}-join\n')
+        print('[smoke] Waiting for LootChestViewer on loopback port 32951', flush=True)
+        wait_for('LootChestViewer joined the game', timeout=360)
+        if boot == 1:
+            command('minecraft:gamemode creative LootChestViewer', 'Creative Mode')
+        command('minecraft:tp LootChestViewer 8.5 200 -36.5 180 -3', 'Teleported LootChestViewer')
+    witness('startup' if boot == 1 else 'cold-restart')
+    command('lc reload', f'Reload completed with inactive saved definitions: 0 rejected, '
+                        f'{CMI_DEFERRED} world-deferred, and 0 failed.')
+    command('lc info', disposable_hologram_status(profile))
+    check_effects()
+    if not fallback:
+        command(f'lootchestprobe timer {CMI_ACTIVE}', 'PROBE PASS CMI timer updates and cleanup')
+    if boot == 1:
+        witness('reload')
+    command('lc despawnall', 'All LootChests were despawned.')
+    if fallback:
+        command('lootchestprobe fallback-despawned', 'PROBE PASS fallback effects empty after despawn')
+    else:
+        command('lootchestprobe despawned', 'PROBE PASS CMI registry empty after despawn')
+    if boot == 1:
+        witness('despawned')
+    command('lc respawnall', 'All LootChests were respawned.')
+    check_effects()
+    if boot == 1:
+        witness('respawned')
+    audit_offset = len(log())
+    command('lc audit', 'Read-only audit complete')
+    require(f'present {CMI_ACTIVE} | absent 0 | wrong 0 | unavailable 0 | issues {CMI_DEFERRED}'
+            in log()[audit_offset:]
+            and f'world-deferred {CMI_DEFERRED} | activation-failed 0' in log()[audit_offset:],
+            'Active fixtures must have no lifecycle issues and exactly four world-deferred definitions')
+    if not fallback:
+        command(f'lootchestprobe timer {CMI_ACTIVE}', 'PROBE PASS CMI timer updates and cleanup')
+        command('lootchestprobe arm-shutdown', 'PROBE PASS CMI shutdown check armed')
+
+
+def run_boot(output, raw, boot, env, props, release, plugins, without_integrations, runtime_vm_version,
+             *, instance=INSTANCE, launch=None, disposable_profile=None, integrations=None):
     process = None
     try:
-        process = subprocess.Popen([str(INSTANCE / '1MB-minecraft.sh')], cwd=INSTANCE,
+        process = subprocess.Popen(launch or [str(instance / '1MB-minecraft.sh')], cwd=instance,
                                    env=env, stdin=subprocess.PIPE, stdout=output,
                                    stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
@@ -312,6 +674,52 @@ def run_boot(output, raw, boot, env, props, release, plugins, without_integratio
 
         # Paper prints the major version before the VM's exact runtime build.
         wait_for(f'Running Java 27 (Java HotSpot(TM) 64-Bit Server VM {runtime_vm_version}')
+        if disposable_profile:
+            build = disposable_profile.paper_build
+            wait_for(f'This server is running Paper version 26.3-{build}-')
+            require(re.search(rf'^.*This server is running Paper version 26\.3-{build}-[^ ]*'
+                              rf'@{disposable_profile.paper_commit}[0-9a-f]* .*'
+                              rf'Implementing API version 26\.3\.build\.{build}-stable',
+                              log(), re.MULTILINE), 'Paper runtime build, Git hash or stable API mismatch')
+            wait_for('[LootChest] Plugin loaded')
+            wait_for('Done (')
+            for name, (_, version, _) in (integrations or {}).items():
+                command(f'lootchestprobe plugin {name} {version}', f'PROBE PASS enabled {name} {version}')
+            if integrations and AUTOSELL_PLUGIN in integrations:
+                require('[1MB Library AutoSell] Failed to register events' not in log(),
+                        'AutoSell event registration failed; check the required Vault API in this fixture')
+            command('lc info', f"Build {release['build.number']} | {release['artifact.name']}")
+            wait_for(f"Paper release 26.3 build {release['paper.build']} {release['paper.channel']}")
+            wait_for(f"Source {release['source.commit']}" + ('-dirty' if release['source.dirty'] == 'true' else ''))
+            wait_for(disposable_hologram_status(disposable_profile))
+            fallback = disposable_profile.without_integrations or disposable_profile.fail_cmi_hook
+            if fallback:
+                wait_for(CMI_FALLBACK)
+            else:
+                wait_for(f'Using CMI holograms: CMI {disposable_profile.cmi_version} / CMILib {disposable_profile.cmilib_version}')
+            if disposable_profile.fail_cmi_hook:
+                wait_for('Failed-hook fixture enabled without the CMI hologram API')
+            run_disposable_lifecycle(command, log, wait_for, raw.parent, boot, disposable_profile)
+            if integrations and 'Bolt' in integrations:
+                command('lootchestprobe bolt',
+                        'PROBE PASS Bolt private protection denied opening and breaking without changing loot')
+            if integrations and AUTOSELL_PLUGIN in integrations:
+                command('lootchestprobe autosell', 'PROBE PASS AutoSell collection safety')
+            if integrations and 'Multiverse-Core' in integrations and boot == 1:
+                # Keep the world loaded through shutdown so LootChest can release its
+                # containers normally. Multiverse leaves the world offline on boot two.
+                command(f'mv create {DEFERRED_WORLD} normal --world-type flat --no-structures '
+                        '--properties auto-load=false', f"World '{DEFERRED_WORLD}' created!")
+                command(f'execute in minecraft:{DEFERRED_WORLD} run forceload add {FIXTURE_BOUNDS}', 'force load')
+                command('lc reload', 'Configuration, locale, chest data, and LootChests were reloaded.')
+                active = CMI_ACTIVE + CMI_DEFERRED
+                command(f'lootchestprobe holograms {active}',
+                        f'PROBE PASS CMI registry, transience and text updates ({active} holograms)')
+            stop_boot(process, command, log, raw, cmi=not fallback, fallback=fallback,
+                      failed_hook=disposable_profile.fail_cmi_hook)
+            require(log().count(CMI_UNTESTED) == int(disposable_profile.expect_untested_warning),
+                    'Unexpected number of CMI unvalidated-pair warnings')
+            return
         wait_for(f"This server is running Paper version 26.3-{props['paperBuild']}-")
         wait_for(f"Implementing API version {props['paperApiVersion']}")
         wait_for('[LootChest] Plugin loaded')
@@ -319,8 +727,8 @@ def run_boot(output, raw, boot, env, props, release, plugins, without_integratio
         command('lc info', f"Paper release 26.3 build {props['paperBuild']} {props['paperChannel']}")
         wait_for(f"Source {release['source.commit']}" + ('-dirty' if release['source.dirty'] == 'true' else ''))
         if without_integrations:
-            wait_for('disabled (optional CMI/CMILib unavailable)')
-            wait_for('LootChest will continue without holograms.')
+            wait_for('unavailable (missing or disabled dependencies) | CMI missing / CMILib missing')
+            wait_for(CMI_FALLBACK)
         else:
             wait_for(f"Using CMI holograms: CMI {props['cmiTestedVersion']} / CMILib {props['cmiLibTestedVersion']}")
         command('lc help', '/lc help -')
@@ -375,15 +783,8 @@ def run_boot(output, raw, boot, env, props, release, plugins, without_integratio
         command('lc audit', 'No lifecycle inconsistencies were found.')
         require('unavailable 0 | issues 0' in log()[audit_offset:],
                 'Audit must inspect loaded fixture chunks, with zero issues')
-        command('save-all flush', 'Saved the game')
-        command('stop', '[LootChest] Disabling LootChest')
-        require(process.wait(timeout=60) == 0, 'Server exited with a failure status')
-        text = log()
-        require('All RegionFile I/O tasks to complete' in text,
-                'Paper 26.3 region save completion missing')
-        errors = r'PROBE FAIL|NoClassDefFoundError|NoSuchMethodError|ClassNotFoundException|UnsupportedClassVersionError|Error occurred while (?:enabling|disabling) LootChest|Exception.*fr\.black_eyes|fr\.black_eyes.*Exception|LootChest holograms disabled|CommandException'
-        require(not re.search(errors, text), f'Compatibility failure; inspect {raw}')
-        activated = re.findall(r'Activated (\d+) of (\d+) saved LootChests', text)
+        stop_boot(process, command, log, raw, fallback=without_integrations)
+        activated = re.findall(r'Activated (\d+) of (\d+) saved LootChests', log())
         require(activated and all(int(a) > 0 and a == b for a, b in activated),
                 'All existing saved chests must activate')
     finally:
@@ -396,6 +797,31 @@ def run_boot(output, raw, boot, env, props, release, plugins, without_integratio
                 os.killpg(process.pid, signal.SIGTERM)
                 process.wait(timeout=15)
         raw.with_name(f'boot-{boot}.log').write_text(ANSI.sub('', raw.read_text(errors='replace')))
+
+
+def stop_boot(process, command, log, raw, *, cmi=False, fallback=False, failed_hook=False):
+    command('save-all flush', 'Saved the game')
+    command('stop', '[LootChest] Disabling LootChest')
+    require(process.wait(timeout=60) == 0, 'Server exited with a failure status')
+    text = log()
+    require('All RegionFile I/O tasks to complete' in text, 'Paper 26.3 region save completion missing')
+    validate_cmi_fallback(text, fallback, failed_hook)
+    unexpected = '\n'.join(line for line in text.splitlines() if CMI_FALLBACK not in line or not failed_hook)
+    errors = r'PROBE FAIL|NoClassDefFoundError|NoSuchMethodError|ClassNotFoundException|UnsupportedClassVersionError|Error occurred while (?:enabling|disabling) LootChest|Exception.*fr\.black_eyes|fr\.black_eyes.*Exception|LootChest holograms disabled|CommandException'
+    require(not re.search(errors, unexpected), f'Compatibility failure; inspect {raw}')
+    if cmi:
+        require('PROBE PASS CMI registry and LootChest tasks empty before CMI disable' in text,
+                'Shutdown probe did not verify CMI registry and task cleanup')
+
+
+def validate_cmi_fallback(log, fallback, failed_hook):
+    warnings = [line for line in log.splitlines() if CMI_FALLBACK in line]
+    require(len(warnings) == int(fallback), 'Expected one warning per boot when CMI holograms are unavailable')
+    if fallback:
+        require('Using CMI holograms:' not in log, 'Fallback enabled holograms unexpectedly')
+    if failed_hook:
+        require(re.search(r'(?:NoClassDefFoundError|NoSuchMethodError|ClassNotFoundException)', warnings[0]),
+                'The fallback warning did not report the intended API linkage failure')
 
 
 if __name__ == '__main__':

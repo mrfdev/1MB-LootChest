@@ -2,7 +2,7 @@
 
 ## Maintained build and test target
 
-- Paper 26.3 build 241, channel `STABLE`, API `26.3.build.241-stable` is the
+- Paper 26.3 build 263, channel `STABLE`, API `26.3.build.263-stable` is the
   maintained stable target. Review the live PaperMC
   `https://docs.papermc.io/llms.txt` index and exact-version Javadocs before
   changing it. Keep Minecraft 26.3 and require STABLE releases; never silently
@@ -25,11 +25,11 @@
   and smoke-harness checks. Verify actual compiler/test JVM paths, versions and
   vendors, plus Java 25 class major 69 for plugin and test classes. Preserve
   previous artifacts/reports before cleaning when needed as historical evidence.
-- Root `pom.xml` owns release metadata. Version `2.5.9.3`, build `231` is
-  reserved for the AutoSell guard update; reuse it after failures.
+- Root `pom.xml` owns release metadata. Version `2.5.9.3`, build `232` is
+  reserved for the CMI compatibility update; reuse it after failures.
 - Follow `docs/release-process.md` and `docs/test-server.md`. Preserve
-  `servers/Paper-26.2/`; only launch isolated instances under
-  `servers/Paper-26.3/` for this migration.
+  `servers/Paper-26.2/`; use fresh loopback fixtures under
+  `servers/Paper-26.3/disposable-cmi/` for current compatibility checks.
 - The shared server `/Users/floris/MinecraftServer/test-1mb-3.14-mc-26.3` must
   remain stopped and untouched during compatibility work. Deployment is a
   separate request and requires a verified JAR, recoverable backup and lock.

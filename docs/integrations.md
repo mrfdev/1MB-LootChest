@@ -4,18 +4,24 @@ All integrations are optional unless the corresponding feature is required.
 
 ## CMI and CMILib
 
-This 1MoreBlock edition creates transient CMI holograms. They are not written into
-CMI's permanent hologram files. When CMI is missing, disabled, or its hologram
-manager fails, Lootbox disables holograms safely while keeping containers active.
+This 1MoreBlock edition creates transient holograms when `UseHologram` is
+enabled, both CMI and CMILib are enabled, and the CMI hologram API is available.
+CMI keeps these holograms in its runtime registry.
 
-The Paper 26.3 integration pair used for automated smoke testing is:
+The following version pairs are recorded in the release metadata. Other pairs
+can start without a version warning whenever their hologram API works.
 
-| Component | Version |
-| --- | --- |
-| CMI runtime | `9.8.11.0` |
-| CMILib runtime | `1.6.1.0` |
-| Public CMI API used to compile | `9.8.6.4` |
-| Public CMILib API used to compile | `1.5.9.6` |
+| CMI runtime | CMILib runtime | Paper 26.3 smoke builds |
+| --- | --- | --- |
+| `9.8.11.0` | `1.6.1.0` | 241 and 256 |
+| `9.8.11.2` | `1.6.1.3` | 256 |
+| `9.8.12.0` | `1.6.1.3` | 257 |
+| `9.8.12.0` | `1.6.1.4` | 263 |
+
+The public CMI `9.8.6.4` and CMILib `1.5.9.6` APIs are used to compile. The
+verification records cover [Paper 263](releases/compatibility-2026-11-26.md),
+[Paper 257](releases/cmi-holograms-2026-11-22.md), and
+[Paper 256](releases/cmi-holograms-2026-11-19.md).
 
 CMI and CMILib are Maven `provided` dependencies and Paper soft dependencies.
 Neither jar is bundled into Lootbox. Both may be omitted when holograms are not
@@ -23,9 +29,9 @@ needed; chests, loot, particles, commands, data, reload, and respawn continue to
 work. `/lc info` reports whether the integration is active and the actual runtime
 versions.
 
-Other CMI/CMILib version pairs are unvalidated. Lootbox warns once at startup when
-the installed pair differs from the supported pair, then attempts to use the
-public hologram API. An API or linkage failure disables only holograms.
+If the requested integration is unavailable or the API fails, Lootbox logs the
+reason once and continues without holograms. The `UseHologram` preference remains
+in effect, so `/lc reload` can retry after the API recovers.
 
 Restart Paper after installing or replacing CMI/CMILib so plugin load order and
 hologram hooks are established normally.
@@ -89,9 +95,8 @@ Normal loot despawn timers and other players' authorized collection still apply.
 
 ## Bolt
 
-Bolt `1.2.20` is the supported 1MoreBlock block-protection integration. Bolt is a
-Paper soft dependency and remains a separate server plugin; its classes are not
-compiled into or bundled with Lootbox.
+Bolt `1.2.37` is the current compatibility target. Bolt is a Paper soft
+dependency and runs as a separate server plugin.
 
 Lootbox handles protected opens and breaks through Paper's event contract. Its
 container lifecycle handlers run after normal protection checks and ignore events
@@ -116,9 +121,10 @@ the 1MoreBlock deployment does not place Lootboxes in plot worlds.
 
 ## World Managers
 
-Multiverse-Core is a soft dependency for world load ordering. A Lootbox is loaded
-only when its saved world is available. Use `Cooldown_Before_Plugin_Start` when a
-world manager loads worlds after plugins.
+Multiverse-Core `5.8.2` is the current compatibility target. It is a soft
+dependency for world load ordering. A Lootbox is loaded only when its saved
+world is available. Use `Cooldown_Before_Plugin_Start` when a world manager loads
+worlds after plugins.
 
 ## Vault
 

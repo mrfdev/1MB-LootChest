@@ -7,7 +7,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
-import com.Zrips.CMI.CMI;
 import fr.black_eyes.lootchest.commands.SubCommand;
 import fr.black_eyes.lootchest.compat.CompatibilityMigrations;
 import org.bukkit.Bukkit;
@@ -63,14 +62,15 @@ public class Main extends JavaPlugin {
 	@Getter private BlockLocationIndex<Lootchest> lootChestLocationIndex;
 	@Getter @Setter private static Main instance;
 	@Getter private LootChestUtils utils;
-	@Getter private boolean cmiHologramsAvailable;
+	private CmiHologramApi cmiHologramApi;
 	@Getter private UiHandler uiHandler;
 	@Getter private TaskRegistry taskRegistry;
 	@Getter private LootChestFiles configFiles;
 	private DeleteListener deleteListener;
 	@Getter private BuildInfo buildInfo = BuildInfo.unknown();
 	@Getter private final AutoSellGuard autoSellGuard = new AutoSellGuard();
-	@Getter private String hologramIntegrationStatus = "disabled during startup";
+	private String hologramIntegrationState = "disabled during startup";
+	private String cmiHologramVersions = "CMI unknown / CMILib unknown";
 	@Getter private boolean chestWorkInProgress;
 	private LootChestFiles.PreparedReload pendingReload;
 	private CompletableFuture<?> reloadFileOperation;
@@ -78,7 +78,7 @@ public class Main extends JavaPlugin {
 	private List<ReloadRuntimeState> reloadRuntimeStates = List.of();
 	private IdentityHashMap<Lootchest, ReloadPhysicalSnapshot> reloadTouched = new IdentityHashMap<>();
 	private boolean reloadRuntimeSuspended;
-	private boolean cmiVersionWarningLogged;
+	private final Set<String> cmiHologramWarnings = new HashSet<>();
 	private final Set<String> locationIndexMismatchWarnings = new HashSet<>();
 	@Getter private final Set<String> unavailableChestDefinitions = new LinkedHashSet<>();
 	@Getter private final Map<String, String> failedChestDefinitions = new LinkedHashMap<>();
@@ -193,7 +193,7 @@ public class Main extends JavaPlugin {
 		reloadParticleCatalog();
 		// Only physical durability matters now. Integrations and visual tasks are
 		// deliberately suppressed because the plugin is already disabling.
-		configs.usehologram = false;
+		cmiHologramApi = null;
 		unavailableChestDefinitions.clear();
 		failedChestDefinitions.clear();
 		for (String chestName : configFiles.getLoadableChestNames()) {
@@ -284,54 +284,71 @@ public class Main extends JavaPlugin {
 	}
 
 	private void startCmiHolograms() {
-		cmiHologramsAvailable = false;
-		if (!configs.usehologram) {
-			hologramIntegrationStatus = "disabled by configuration";
-			return;
-		}
-
+		cmiHologramApi = null;
 		PluginManager pluginManager = Bukkit.getPluginManager();
 		Plugin cmiPlugin = pluginManager.getPlugin("CMI");
 		Plugin cmiLibPlugin = pluginManager.getPlugin("CMILib");
+		cmiHologramVersions = "CMI " + dependencyVersion(cmiPlugin) + " / CMILib " + dependencyVersion(cmiLibPlugin);
+		if (!configs.usehologram) {
+			hologramIntegrationState = "disabled by configuration";
+			return;
+		}
+
 		if (cmiPlugin == null || cmiLibPlugin == null
 				|| !cmiPlugin.isEnabled() || !cmiLibPlugin.isEnabled()) {
-			configs.usehologram = false;
-			hologramIntegrationStatus = "disabled (optional CMI/CMILib unavailable)";
-			getLogger().warning("CMI and CMILib are not both enabled; LootChest will continue without holograms.");
+			logCmiHologramsUnavailable("missing or disabled dependencies", "");
 			return;
 		}
 
 		try {
-			CMI cmi = CMI.getInstance();
-			if (cmi == null || cmi.getHologramManager() == null) {
-				configs.usehologram = false;
-				hologramIntegrationStatus = "disabled (CMI hologram manager unavailable)";
-				getLogger().warning("CMI's hologram manager is unavailable; LootChest holograms are disabled.");
-				return;
-			}
-			String cmiVersion = cmiPlugin.getPluginMeta().getVersion();
-			String cmiLibVersion = cmiLibPlugin.getPluginMeta().getVersion();
-			cmiHologramsAvailable = true;
-			hologramIntegrationStatus = "CMI " + cmiVersion + " / CMILib " + cmiLibVersion;
-			Messages.log(
-					"<#a6e3a1>Using CMI holograms: <#89dceb>CMI [Cmi] <#6c7086>/ <#89dceb>CMILib [CmiLib]",
-					"[Cmi]", cmiVersion,
-					"[CmiLib]", cmiLibVersion);
-			if (!cmiVersionWarningLogged
-					&& !"unknown".equals(buildInfo.cmiTestedVersion())
-					&& (!buildInfo.cmiTestedVersion().equals(cmiVersion)
-					|| !buildInfo.cmiLibTestedVersion().equals(cmiLibVersion))) {
-				cmiVersionWarningLogged = true;
-				getLogger().warning("CMI holograms are running with an unvalidated version pair. "
-						+ "This build is supported with CMI " + buildInfo.cmiTestedVersion()
-						+ " and CMILib " + buildInfo.cmiLibTestedVersion() + ".");
-			}
-		} catch (RuntimeException | LinkageError e) {
-			configs.usehologram = false;
-			cmiHologramsAvailable = false;
-			hologramIntegrationStatus = "disabled (CMI integration error)";
-			getLogger().warning("CMI holograms failed to start; LootChest holograms are disabled. "
-					+ e.getClass().getSimpleName() + ": " + e.getMessage());
+			cmiHologramApi = CmiHologramApi.connect(cmiPlugin);
+		} catch (RuntimeException | LinkageError failure) {
+			logCmiHologramApiFailure(failure);
+			return;
+		}
+		hologramIntegrationState = "enabled";
+		Messages.log("<#a6e3a1>Using CMI holograms: <#89dceb>[Versions]", "[Versions]", cmiHologramVersions);
+	}
+
+	private String dependencyVersion(Plugin plugin) {
+		if (plugin == null) {
+			return "missing";
+		}
+		return plugin.getPluginMeta().getVersion() + (plugin.isEnabled() ? "" : " (disabled)");
+	}
+
+	public boolean isCmiHologramsAvailable() {
+		return cmiHologramApi != null;
+	}
+
+	public String getHologramIntegrationStatus() {
+		return hologramIntegrationState + " | " + cmiHologramVersions;
+	}
+
+	CmiHologramApi getCmiHologramApi() {
+		return cmiHologramApi;
+	}
+
+	void disableCmiHolograms(Throwable failure) {
+		if (cmiHologramApi == null) {
+			return;
+		}
+		cmiHologramApi = null;
+		logCmiHologramApiFailure(failure);
+		lootChest.values().forEach(chest -> chest.getHologram().remove());
+	}
+
+	private void logCmiHologramApiFailure(Throwable failure) {
+		logCmiHologramsUnavailable("CMI hologram API failed", " " + failure.getClass().getSimpleName()
+				+ ": " + printableFailureDetail(failure.getMessage()) + ".");
+	}
+
+	private void logCmiHologramsUnavailable(String reason, String detail) {
+		hologramIntegrationState = "unavailable (" + reason + ")";
+		String warning = "CMI holograms " + getHologramIntegrationStatus() + "." + detail
+				+ " LootChest will continue without holograms.";
+		if (cmiHologramWarnings.add(warning)) {
+			getLogger().warning(warning);
 		}
 	}
 

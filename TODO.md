@@ -1,11 +1,10 @@
 # LootChest Paper Modernization
 
-This roadmap began with the Paper 26.2 / Java 25 CMI baseline. `master` now
-preserves the gameplay-approved build 230 on Paper 26.3 build 207. Current
-development is build 231 on Paper 26.3 build 241, with the Oracle 25/27 workflow
-and AutoSell collection protection. Its automated checks passed; manual gameplay
-approval remains pending. Each stage should leave a buildable, testable plugin
-and should be committed separately.
+This roadmap began with the Paper 26.2 / Java 25 CMI baseline. `master` preserves
+the gameplay-approved build 230 on Paper 26.3 build 207. The current candidate
+is build 232. It carries forward the Oracle 25/27 workflow and AutoSell
+collection protection from build 231 and checks for the CMI hologram API at
+runtime. Manual gameplay approval remains pending.
 
 - [x] **Release baseline discipline**
   - [x] Preserve build 196 with the `1mb-lootchest-v2.5.9.1-build196-2026-snapshot` tag.
@@ -84,9 +83,10 @@ and should be committed separately.
   - [x] Remove previously active physical containers before validated definitions are reloaded, and restore full block-state snapshots when a pre-commit abort occurs.
   - [x] Document validation, repair, reload, and backup-recovery behavior.
 
-- [ ] **9. Oracle toolchains and AutoSell collection protection**
+- [ ] **9. Oracle toolchains, AutoSell collection protection, and CMI compatibility**
   - [x] Validate installed Oracle JDK 25 for Maven and both source compilations, and Oracle JDK 27 for tests and local Paper runs; retain Java 25 bytecode.
-  - [x] Pin Paper 26.3 build 241 STABLE and its exact API/checksum.
+  - [x] Pin build 231 to Paper 26.3 build 241 STABLE and its exact API/checksum.
   - [x] Check AutoSell before opening, inventory actions, breaking, direct grants and marked ground-loot pickup; preserve item metadata.
-  - [x] Verify build 231 from clean source with unit/integration tests, Python checks, and integrated/standalone Paper smoke profiles.
-  - [ ] Complete real Java/Bedrock client and full plugin-stack gameplay approval for the exact build-231 artifact in the [verification record](docs/releases/autosell-2026-11-04.md).
+  - [x] Verify build 231 from clean source with unit and integration tests, Python checks, and integrated and standalone Paper smoke profiles. See the [AutoSell verification record](docs/releases/autosell-2026-11-04.md).
+  - [x] In build 232, enable CMI holograms when the API is available and preserve the configured preference if the hook fails.
+  - [ ] Complete real Java and Bedrock client gameplay approval on the full plugin stack for the exact build 232 candidate, including the [AutoSell collection checks](docs/release-process.md#candidate-checklist).

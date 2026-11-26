@@ -4,18 +4,19 @@
 build 230, commit `3dc612feb28e`, tested on Paper 26.3 build 207 and tagged
 `1mb-lootchest-v2.5.9.3-build230-approved`. See the
 [approval record](releases/compatibility-2026-10-20.md#approval-record) for its
-artifact identity. Build 231 on Paper 26.3 build 241 is the current candidate;
-its manual gameplay approval remains pending. Development and candidate testing
+artifact identity. Build 232 is the current candidate, compiled against Paper
+26.3 build 263 with CMI `9.8.12.0` and CMILib `1.6.1.4` runtime coverage.
+Manual gameplay approval remains pending. Development and candidate testing
 happen on a `codex/<feature>` branch. Source approval and deployment are separate.
 
 ## Candidate Checklist
 
 1. Start from the current verified source and create a feature branch. Until
-   build 231 is approved into `master`, continue from
-   `codex/lootchest-autosell-guard` (the Oracle 25/27 workflow plus AutoSell protection).
+   the candidate is approved into `master`, continue from
+   `codex/lootchest-cmi-hologram-compatibility`.
 2. Increment `revision` for a semantic release and increment `buildNumber`
    exactly once in the root `pom.xml`. This release reserves version `2.5.9.3`
-   and build `231`. Reuse that number after failures.
+   and build `232` for the CMI compatibility update. Reuse that number after failures.
 3. Implement and locally verify the focused change.
 4. Commit the candidate source on the feature branch.
 5. Build from that clean commit with `./mvnw clean verify` from the repository
@@ -24,7 +25,7 @@ happen on a `codex/<feature>` branch. Source approval and deployment are separat
    test JVMs. It discovers installed homes dynamically without patch pins or
    automatic JDK downloads; see [the build guide](build.md). Keep the Java
    compiler release/source/target at 25 and Paper
-   at 26.3 build 241 `STABLE`, API `26.3.build.241-stable`. Preserve historical
+   at 26.3 build 263 `STABLE`, API `26.3.build.263-stable`. Preserve historical
    artifacts and reports in `archive/` before cleaning. If unrelated working changes exist, build from a clean worktree of
    the candidate commit. The package phase runs the
    release-jar policy and fails before copying the named artifact if updater,
@@ -33,23 +34,20 @@ happen on a `codex/<feature>` branch. Source approval and deployment are separat
 6. Confirm `/lc info` reports the expected semantic version, build, source
    commit, Paper target/build/channel/API, Java target, and artifact filename
    without a `-dirty` suffix.
-7. Run `./scripts/smoke-paper-26.3.py target/<candidate>.jar`. It uses the
-   maintained local launcher and dynamically resolved Oracle JDK 27, validates the pinned Paper checksum,
-   checks the embedded release metadata and dependency versions, exercises
-   info/help/list/reload/despawn/respawn/audit, malformed reload recovery,
-   new chest creation, custom-item metadata and the async API guard. It checks
-   two cold boots, persisted definitions, clean shutdown and port release.
-   Run `python3 -m unittest discover -s scripts -p 'test_*.py' -v` for harness
-   guards and repeat smoke with `--without-integrations` for the optional-plugin
-   fallback. Retain logs under `target/smoke-paper-26.3/`. Never use the
-   shared test server for this smoke run. See [local setup](test-server.md).
+7. Run the [disposable integration and fallback profiles](test-server.md#current-disposable-smoke)
+   with the exact candidate JAR. The runner uses dynamically resolved Oracle
+   JDK 27, validates the pinned Paper checksum and embedded release metadata,
+   checks the integrations and chest lifecycle, and requires two clean boots,
+   persisted definitions, clean shutdown and port release per profile. Run
+   `python3 -m unittest discover -s scripts -p 'test_*.py' -v` for the harness
+   guards and preserve the results under `target/smoke-paper-26.3/`.
 8. Move the current approved jar into the test server's `archive/` directory and
    install the candidate as the only top-level LootChest jar.
 9. Manually test create, edit, open, empty, break, respawn, reload, particles,
    holograms, and every supported container type. Automated coverage separately
    locks Paper 26.3's chest, trapped chest, barrel, 17 shulker boxes, and all
    eight copper oxidation/wax states.
-   For build 231, repeat opening, active-inventory actions, breaking, `/lc give`
+   For AutoSell protection, repeat opening, active-inventory actions, breaking, `/lc give`
    and ground-loot pickup with AutoSell on, off, and still saving its off setting.
    Include full inventories and Java/Bedrock accounts, and confirm blocked
    actions move no loot before a successful manual retry. See the

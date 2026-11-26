@@ -55,6 +55,7 @@ class ReleaseJarContentsIT {
             "fr/black_eyes/lootchest/v_1_21/LegacyAdapter.class",
             "fr/black_eyes/lootchest/simpleJavaPlugin/Files.class",
             "fr/black_eyes/lootchest/compat/PaperRuntimeProbe.class",
+            "fr/black_eyes/lootchest/compat/BrokenCmiPlugin.class",
             "fr/black_eyes/lootchest/compat/AutoSellRuntimeChecks.class",
             "com/onemb/cmiapi/lib/RewardDeliveryDecision.class"
     })
@@ -94,8 +95,10 @@ class ReleaseJarContentsIT {
         String lower = entry.toLowerCase(Locale.ROOT);
         String simpleName = lower.substring(lower.lastIndexOf('/') + 1);
 
-        if (simpleName.startsWith("paperruntimeprobe") || simpleName.startsWith("autosellruntimechecks")) {
-            return Optional.of("test-only runtime probe");
+        if (simpleName.startsWith("paperruntimeprobe")
+                || simpleName.startsWith("autosellruntimechecks")
+                || simpleName.startsWith("brokencmiplugin")) {
+            return Optional.of("test-only runtime fixture");
         }
         if (lower.startsWith("com/onemb/")) {
             return Optional.of("optional library or test-only API fixture");

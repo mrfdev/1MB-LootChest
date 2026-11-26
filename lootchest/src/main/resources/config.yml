@@ -41,7 +41,7 @@ Minimum_Height_For_Random_Spawn: 0
     #if you save data file at each respawn, it can prevent bugged chests when server crashes. 
     #If you think your server never crashes, set it to false
 save_Chest_Locations_At_Every_Spawn: false
-    #I think you know what it is:
+    #Show holograms when the optional CMI and CMILib plugins provide the hologram API.
 UseHologram: true
     #remove the chests if the player empty them (they still respawn and everything)
 RemoveEmptyChests: true

@@ -1,16 +1,19 @@
 # Local build and JDK setup
 
-The current candidate is build 231 on Paper 26.3 STABLE build 241. The
+The current candidate is build 232 on Paper 26.3 STABLE build 263. The
+[Paper 263 compatibility record](releases/compatibility-2026-11-26.md) covers the
+current target. The [Paper 257 record](releases/cmi-holograms-2026-11-22.md)
+preserves the previous hologram checks. The
 [2026-11-17 verification](#oracle-jdk-patch-verification-on-2026-11-17) records
-the latest automated results. The
+the prior build 231 results. The
 [AutoSell verification record](releases/autosell-2026-11-04.md) covers the
 integration workflow and remaining real-client gameplay checks. The older
 results below are retained as historical evidence. In particular, `563e4ca`
 reused build 230 after the
 [approved build-230 artifact](releases/compatibility-2026-10-20.md#approval-record)
 was tagged at `3dc612feb28e`; approval applies only to that tag's source and
-checksum. The pending `563e4ca` checklist below does not revoke that approval or
-serve as the current build-231 results table.
+checksum. Use the release checklist for current gameplay approval. The
+`563e4ca` checklist below documents that older artifact.
 
 Run the maintained build from the repository root:
 
@@ -167,8 +170,7 @@ under `.scratch/java-patch-check-20261117-233527/`.
 ## Clean verification of 563e4ca on 2026-10-25
 
 The full suite was rerun from clean commit
-`563e4ca23c34f9a33dd54039653fe0d96f508fba` on
-`codex/oracle-25-build-27-tests`. Every build and test invocation explicitly
+`563e4ca23c34f9a33dd54039653fe0d96f508fba`. Every build and test invocation explicitly
 unset `LOOTCHEST_ALLOW_DIRTY` with `env -u LOOTCHEST_ALLOW_DIRTY`.
 The generated JAR records `source.commit=563e4ca23c34` and
 `source.dirty=false`; both Paper smoke profiles reported that same clean source.
@@ -223,7 +225,7 @@ manual player gameplay and release approval remain outstanding. The preserved
 Paper 26.2 instance and shared server were untouched. No deployment or push was
 performed.
 
-## Pending manual gameplay approval for 563e4ca
+## Historical gameplay checklist for 563e4ca
 
 This checklist applies to the verified JAR from `563e4ca`, using the artifact
 and checksum recorded above. All items remain pending. Record the results

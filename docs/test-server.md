@@ -15,16 +15,23 @@ the resolver runs `/usr/libexec/java_home -F -v 27`, or validates the explicit
 installed home in `ONE_MB_TEST_JAVA_HOME`. It checks the actual major version
 and Oracle vendor and never downloads a JDK or falls back to another vendor.
 New Oracle 27 patch installations require no launcher edits.
-Its active server JAR is `Paper-26.3-241.jar`, channel `STABLE`, SHA-256
-`ea1081663127a4256ca8ce500899a44b896c3a834a8bfac65d1e58ee1f1bee13`.
-The root POM pins the same build/API and checksum. Maven and compilation of
+The current compatibility target is `Paper-26.3-263.jar`, channel `STABLE`,
+SHA-256 `949a1b05063d5bfd9ca324509d1d4726f2051e5bc81bc5f6f5d96f56f3a6e392`.
+The root POM pins the build, API and checksum. Use the [fresh loopback
+profiles](#current-disposable-smoke) for this target. Maven and compilation of
 plugin and test sources use Oracle JDK 25, retaining Java 25 bytecode. Unit and
 integration tests run in Oracle JDK 27 forks. See [the build guide](build.md).
 Paper's minimum runtime is Java 25; Java 27 is this project's selected test
-runtime, not a Paper minimum. Stable build 241 was selected on 2026-11-04.
-Its API dependency is `26.3.build.241-stable`.
+runtime, not a Paper minimum. Stable build 263 was selected on 2026-11-26.
+Its API dependency is `26.3.build.263-stable`.
 
-The clone binds `127.0.0.1:32931` for Minecraft TCP; query UDP `32932` and
+## Historical copied-world fixture
+
+The original local clone still holds `Paper-26.3-241.jar` and the build 231
+integration stack. The commands in this section describe that historical
+fixture. Use the corresponding checkout and artifact to replay those runs.
+
+The clone binds `127.0.0.1:32931` for Minecraft TCP. Query UDP `32932` and
 RCON TCP `32933` are separately assigned but disabled. PaperScript uses session
 `lootchest-paper-26.3-32931`, server name `LootChest-Paper-26.3`, and explicit
 `STABLE` defaults for both channel fields. Automatic same-version build upgrades
@@ -144,6 +151,58 @@ backup and restores them even after a failed check. Their configuration and
 database directories remain in place. It requires `/lc info` to report the
 optional hologram integration unavailable while the same loot, reload, metadata,
 async guard, restart and persistence checks pass.
+
+## Current disposable smoke
+
+Use the CMI profile to check the integrations in a fresh loopback instance.
+Supply the Paper build, commit and SHA-256 from
+[PaperMC Fill](https://docs.papermc.io/misc/downloads-service/) and use licensed
+CMI and official CMILib JARs. The profile creates 26 active definitions and four
+definitions in an unloaded synthetic world. It uses freshly generated worlds
+and configuration under `servers/Paper-26.3/disposable-cmi/`.
+
+```bash
+./scripts/smoke-paper-26.3.py --cmi-holograms \
+  --paper-jar /path/to/paper-26.3-263.jar --paper-build 263 \
+  --paper-commit 894b2e1 --paper-sha256 949a1b05063d5bfd9ca324509d1d4726f2051e5bc81bc5f6f5d96f56f3a6e392 \
+  --cmi-jar /path/to/CMI-9.8.12.0.jar --cmi-version 9.8.12.0 \
+  --cmilib-jar /path/to/CMILib1.6.1.4.jar --cmilib-version 1.6.1.4 \
+  --integration Bolt 1.2.37 /path/to/Bolt-1.2.37.jar \
+  --integration Multiverse-Core 5.8.2 /path/to/multiverse-core-5.8.2.jar \
+  --integration Vault 1.7.3-CMI /path/to/Vault-1.7.4.jar \
+  --integration 1MB-CMIAPI-Lib 1.0.4-834 /path/to/1MB-Lib-Core-v1.0.4-834-j25-26.3.jar \
+  --integration 1MB-CMIAPI-AutoSell 1.0.4-834 /path/to/1MB-Lib-AutoSell-v1.0.4-834-j25-26.3.jar \
+  target/1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar
+```
+
+Run `./mvnw clean verify` first to compile the test probe. Use the artifact's
+original filename. The runner verifies the installed versions, exact CMI
+registry membership, countdown updates, despawn, reload, respawn, two cold
+boots, and removal before CMI disables. A working pair outside the release
+metadata should pass the same run without a version-pair warning. Results and
+both boot logs are saved under `target/smoke-paper-26.3/`.
+
+The optional `--integration` flags verify the enabled version on both boots
+and record each input checksum. Use a matching Core and AutoSell pair to run the
+collection probe with synthetic Java and Bedrock identities. The Bolt probe
+checks a private lock with a synthetic guest. The Multiverse check loads the
+world for the four deferred definitions and verifies their activation after
+`/lc reload`, then verifies that they defer again on the next boot.
+Include CMI's Vault build for the AutoSell fixture. The version in its plugin
+descriptor is `1.7.3-CMI` even if the downloaded filename says `1.7.4`.
+
+For the failure check, use `--cmi-holograms --fail-cmi-hook` with the same
+Paper and CMILib options only. The harness supplies an enabled test CMI plugin
+whose hologram API cannot link. For the missing-dependencies check, use
+`--without-integrations` with only the same Paper options to create a fresh
+standalone instance. Both profiles keep `UseHologram: true` and check that
+LootChest reports its fallback and continues normal chest operation.
+
+Add `--client-witness` for in-game checks. Join `127.0.0.1:32951` on each boot
+as `LootChestViewer`. The runner moves the player to the representative chest
+and writes each observation stage to `client-stage.txt` in the run's evidence
+directory. After checking the stage in game, record the observation in
+`<stage>.observed.txt` in the same directory to advance the run.
 
 Before changing the local server pin, hold `servers/.lootchest-paper-26.3-smoke.lock`,
 verify stopped state and ports, and archive the old server JAR, PaperScript state

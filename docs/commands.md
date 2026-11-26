@@ -10,7 +10,7 @@ check.
 | --- | --- | --- |
 | `/lc` or `/lc help` | Console/player | Show the configured help list. |
 | `/lc audit [name]` | Console/player | Inspect lifecycle state plus saved-definition validation, or show details for one active, rejected, deferred, or activation-failed definition without changing state. Active player-facing chest names are clickable shortcuts to `/lc tp <name>`. |
-| `/lc info` | Console/player | Show the 1MoreBlock Lootbox introduction, version, and canonical docs link. |
+| `/lc info` | Console/player | Show the version, build and source, Paper and Java build targets, current CMI hologram status, and player guide link. |
 | `/lc create <name>` | Player | Register the filled supported container being targeted and open its editor. Names cannot contain spaces, control characters, or periods, and rejected saved names remain reserved. |
 | `/lc edit <name>` | Player | Open the graphical editor. |
 | `/lc copy <source> <destination>` | Console/player | Copy settings and rewards into an existing Lootbox. |
@@ -24,9 +24,9 @@ check.
 | `/lc despawnall [world]` | Console/player | Hide all physical containers, optionally in one world. |
 | `/lc remove <name>` | Console/player | Permanently delete the saved Lootbox definition and its display. |
 | `/lc reload` | Console/player | Reload configuration, locale, and chest data, then respawn loaded boxes. |
-| `/lc randomspawn <name> <radius>` | Console/player | Set the random spawn radius; use `0` to disable random positioning. |
+| `/lc randomspawn <name> <radius>` | Console/player | Set the random spawn radius and respawn the box. Use `0` to return it to its saved origin. |
 | `/lc maxfilledslots <name> <number>` | Console/player | Limit how many reward slots can be populated; use `0` for no limit. |
-| `/lc setholo <name> <text>` | Console/player | Set MiniMessage-capable hologram text. `none` disables that hologram. |
+| `/lc setholo <name> <text>` | Console/player | When `UseHologram` is enabled, save MiniMessage-capable hologram text and refresh the display if the hook is available. Use `none` to hide that box's hologram. |
 | `/lc setpos <name>` | Player | Move the Lootbox origin to the player's current block and facing. |
 | `/lc setprotection <name> <seconds>` | Console/player | Set post-spawn interaction protection. |
 | `/lc settime <name> <minutes>` | Console/player | Set the respawn interval in minutes and force a respawn. |

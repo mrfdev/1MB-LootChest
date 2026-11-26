@@ -37,9 +37,10 @@ shown on one visit is not guaranteed on the next visit.
 
 | Command | What it does |
 | --- | --- |
+| `/lc` | Shows the Lootbox help list. |
 | `/lc info` | Shows Lootbox information, version, starting commands, and documentation. |
 | `/lc locate` | Lists eligible available Lootboxes when your rank grants access. |
-| `/lc help` | Shows the configured command list, including staff tools that may require permissions you do not have. |
+| `/lc help` | Shows the same help list, including commands reserved for staff. |
 
 All creation, editing, teleportation, forced respawn, and removal commands are
 administrative. See the
