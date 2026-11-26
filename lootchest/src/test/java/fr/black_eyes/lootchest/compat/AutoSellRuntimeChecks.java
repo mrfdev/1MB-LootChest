@@ -277,7 +277,7 @@ final class AutoSellRuntimeChecks {
         }
     }
 
-    private static InventoryView view(Player player, Inventory top, Inventory bottom) {
+    static InventoryView view(Player player, Inventory top, Inventory bottom) {
         return (InventoryView) Proxy.newProxyInstance(InventoryView.class.getClassLoader(),
                 new Class<?>[] {InventoryView.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "getTopInventory" -> top;

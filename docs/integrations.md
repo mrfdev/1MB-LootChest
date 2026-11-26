@@ -16,9 +16,11 @@ can start without a version warning whenever their hologram API works.
 | `9.8.11.0` | `1.6.1.0` | 241 and 256 |
 | `9.8.11.2` | `1.6.1.3` | 256 |
 | `9.8.12.0` | `1.6.1.3` | 257 |
+| `9.8.12.0` | `1.6.1.4` | 263 |
 
 The public CMI `9.8.6.4` and CMILib `1.5.9.6` APIs are used to compile. The
-verification records cover [Paper 257](releases/cmi-holograms-2026-11-22.md) and
+verification records cover [Paper 263](releases/compatibility-2026-11-26.md),
+[Paper 257](releases/cmi-holograms-2026-11-22.md), and
 [Paper 256](releases/cmi-holograms-2026-11-19.md).
 
 CMI and CMILib are Maven `provided` dependencies and Paper soft dependencies.
@@ -93,9 +95,8 @@ Normal loot despawn timers and other players' authorized collection still apply.
 
 ## Bolt
 
-Bolt `1.2.20` is the supported 1MoreBlock block-protection integration. Bolt is a
-Paper soft dependency and remains a separate server plugin; its classes are not
-compiled into or bundled with Lootbox.
+Bolt `1.2.37` is the current compatibility target. Bolt is a Paper soft
+dependency and runs as a separate server plugin.
 
 Lootbox handles protected opens and breaks through Paper's event contract. Its
 container lifecycle handlers run after normal protection checks and ignore events
@@ -120,9 +121,10 @@ the 1MoreBlock deployment does not place Lootboxes in plot worlds.
 
 ## World Managers
 
-Multiverse-Core is a soft dependency for world load ordering. A Lootbox is loaded
-only when its saved world is available. Use `Cooldown_Before_Plugin_Start` when a
-world manager loads worlds after plugins.
+Multiverse-Core `5.8.2` is the current compatibility target. It is a soft
+dependency for world load ordering. A Lootbox is loaded only when its saved
+world is available. Use `Cooldown_Before_Plugin_Start` when a world manager loads
+worlds after plugins.
 
 ## Vault
 

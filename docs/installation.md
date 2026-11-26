@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Paper 26.3 build 241 from the `STABLE` channel.
+- Paper 26.3 build 263 from the `STABLE` channel.
 - Java 25 or newer; the local test runtime remains Java 27. Compile with
   the dynamically discovered installed Oracle JDK 25 and Java 25 bytecode.
 - The compatibility candidate `1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar`.
@@ -53,19 +53,20 @@ particles use `Particles.fallback_particle` and produce a concise warning.
 
 ## Building from Source
 
-Build candidates on a `codex/<feature>` branch. Until build 231 is
-approved into `master`, use `codex/lootchest-autosell-guard` as the development base. The root
+Build candidates on a `codex/<feature>` branch. Until the candidate is
+approved into `master`, use `codex/lootchest-cmi-hologram-compatibility`
+as the development base. The root
 `pom.xml` is the release source of truth. Increment `buildNumber` exactly once for each shipped
 jar, then use the validated Oracle 25 compiler and Oracle 27 test workflow:
 
 ```bash
-git switch codex/lootchest-autosell-guard
+git switch codex/lootchest-cmi-hologram-compatibility
 git switch -c codex/<short-feature-name>
 ./mvnw -version
 ./mvnw clean verify
 ```
 
-The active reactor compiles against Paper API `26.3.build.241-stable`, emits Java 25
+The active reactor compiles against Paper API `26.3.build.263-stable`, emits Java 25
 bytecode, and writes the named release jar to the root `target/` directory. It
 does not compile or package version-specific Minecraft internals. Follow the
 [release process](release-process.md) before promoting a candidate to `master`.

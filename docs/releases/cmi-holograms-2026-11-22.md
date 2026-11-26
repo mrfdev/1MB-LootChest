@@ -66,4 +66,12 @@ The working-tree JAR, Maven reports, and smoke evidence are preserved under
 `archive/cmi-paper257-working-tree-20261122/`. The directories above are under
 the archived `target/smoke-paper-26.3/` and contain `result.json`, both boot logs,
 and the saved data after each boot. The harness invocation and fixture setup are
-documented in the [local test guide](../test-server.md#cmi-compatibility-smoke).
+documented in the [local test guide](../test-server.md#current-disposable-smoke).
+
+## Clean-source rerun
+
+The later clean build at `98b4326c6bfc` produced SHA-256
+`84d65db4469c52a888b183f6706b714c61dc94b346fc275cf869198865b6d624`.
+It passed 120 unit, 17 integration and 30 Python tests. All four Paper 257
+profiles above passed again, each over two cold boots. The clean artifact,
+reports and smoke logs are local under `archive/compatibility-20261126-preflight/`.

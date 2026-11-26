@@ -28,8 +28,8 @@ Bukkit object that cannot be deserialized is still a document-level load failure
 | `Debug` | `false` | Log verbose Lootbox diagnostic details. |
 | `ConsoleMessages` | `true` | Enable normal plugin startup/status messages. |
 | `Cooldown_Before_Plugin_Start` | `0` | Delay chest loading, in seconds, to allow worlds to load. |
-| `UseHologram` | `true` | Request CMI holograms. Lootbox retains this preference when the integration is unavailable and retries it on reload. |
-| `Hologram_distance_to_chest` | `1` | Vertical hologram offset. |
+| `UseHologram` | `true` | Request holograms when CMI and CMILib are enabled and the CMI hologram API is available. Lootbox keeps this preference and retries on reload. |
+| `Hologram_distance_to_chest` | `1` | Extra vertical distance in blocks above the center of the container block. |
 | `RemoveEmptyChests` | `true` | Remove the physical container when it is closed empty. |
 | `RemoveChestAfterFirstOpening` | `false` | Remove the physical container after its first completed opening. |
 | `Destroy_Naturally_Instead_Of_Removing_Chest` | `true` | Drop the container item when a Lootbox is collected or broken. |
@@ -106,19 +106,20 @@ per-chest `fall` values are migrated to `false` when data is saved.
 
 ## Timer and Notifications
 
-`Timer_on_hologram` controls the optional CMI countdown and its MiniMessage format.
-Available timer substitutions are `%Hours`, `%Minutes`, `%Seconds`, `%Hsep`, `%Msep`,
-`%Ssep`, and `%Hologram`.
+Set `Timer_on_hologram.Show_Timer_On_Hologram` to `true` to show the CMI countdown.
+It defaults to `false`. The MiniMessage value in `Timer_on_hologram.Format`
+supports `%Hours`, `%Minutes`, `%Seconds`, `%Hsep`, `%Msep`, `%Ssep`, and
+`%Hologram`.
 
 When either optional dependency is unavailable, Lootbox keeps all non-hologram
 features active and reports the integration state through `/lc info`. See the
 [tested CMI/CMILib pairs](integrations.md#cmi-and-cmilib).
 
-`respawn_notify` controls natural, command, bulk, world-only, and collection
-messages. Notification text supports MiniMessage plus `[Chest]`, `[World]`, `[x]`,
-`[y]`, and `[z]` where the corresponding message path supplies them. Notifications
-are delivered only to players on the current Paper server; this edition has no
-proxy or cross-server broadcast mode.
+`respawn_notify` enables natural, command, bulk, and collection messages by
+default. Set `per_world_message` to `true` to keep natural respawn messages in the
+Lootbox's world. Notification text supports MiniMessage plus `[Chest]`,
+`[World]`, `[x]`, `[y]`, and `[z]` where the corresponding message path
+supplies them. Notifications stay on the current Paper server.
 
 ## AutoSell Collection Messages
 

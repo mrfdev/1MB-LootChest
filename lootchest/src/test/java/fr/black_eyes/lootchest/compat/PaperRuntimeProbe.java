@@ -1,9 +1,12 @@
 package fr.black_eyes.lootchest.compat;
 
-import java.util.List;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
@@ -20,8 +23,13 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -29,6 +37,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import fr.black_eyes.api.LootChestAPI;
@@ -57,8 +66,11 @@ public final class PaperRuntimeProbe extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) || args.length == 0 || args.length > 2
-                || args.length == 2 && !Set.of("holograms", "timer").contains(args[0])) {
+        if (!(sender instanceof ConsoleCommandSender) || args.length == 0) {
+            return false;
+        }
+        if (args[0].equals("plugin") ? args.length != 3
+                : args.length > 2 || args.length == 2 && !Set.of("holograms", "timer").contains(args[0])) {
             return false;
         }
         try {
@@ -79,6 +91,16 @@ public final class PaperRuntimeProbe extends JavaPlugin {
                 case "autosell" -> {
                     AutoSellRuntimeChecks.run(this, LootChestAPI.getLootChest(FIXTURE));
                     getLogger().info("PROBE PASS AutoSell collection safety");
+                }
+                case "bolt" -> {
+                    verifyBolt();
+                    getLogger().info("PROBE PASS Bolt private protection denied opening and breaking without changing loot");
+                }
+                case "plugin" -> {
+                    var plugin = Bukkit.getPluginManager().getPlugin(args[1]);
+                    check(plugin != null && plugin.isEnabled() && plugin.getPluginMeta().getVersion().equals(args[2]),
+                            "Expected enabled plugin " + args[1] + " " + args[2]);
+                    getLogger().info("PROBE PASS enabled " + args[1] + " " + args[2]);
                 }
                 case "fallback" -> {
                     verifyFallback(false);
@@ -116,6 +138,69 @@ public final class PaperRuntimeProbe extends JavaPlugin {
             getLogger().log(Level.SEVERE, "PROBE FAIL " + args[0], failure);
         }
         return true;
+    }
+
+    private static void verifyBolt() throws ReflectiveOperationException, org.bukkit.event.EventException {
+        Plugin bolt = Objects.requireNonNull(Bukkit.getPluginManager().getPlugin("Bolt"));
+        Lootchest chest = Objects.requireNonNull(LootChestAPI.getLootChest(FIXTURE));
+        Block block = chest.getActualLocation().getBlock();
+        Inventory physical = ((Container) block.getState()).getInventory();
+        ItemStack[] contents = physical.getContents();
+        long lastReset = chest.getLastReset();
+        UUID owner = UUID.randomUUID();
+        UUID guest = UUID.randomUUID();
+        Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[] {Player.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getUniqueId" -> guest;
+                    case "getName", "toString" -> "BoltSmokeGuest";
+                    case "hasPermission", "isOp" -> false;
+                    case "hashCode" -> guest.hashCode();
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.toString());
+                });
+
+        // Load only Bolt's public API when the actual optional test JAR is present.
+        ClassLoader loader = bolt.getClass().getClassLoader();
+        Class<?> api = Class.forName("org.popcraft.bolt.BoltAPI", false, loader);
+        Class<?> protectionType = Class.forName("org.popcraft.bolt.protection.Protection", false, loader);
+        var find = api.getMethod("findProtection", Block.class);
+        var remove = api.getMethod("removeProtection", protectionType);
+        check(find.invoke(bolt, block) == null, "Synthetic chest already has a Bolt protection");
+        Object protection = api.getMethod("createProtection", Block.class, UUID.class, String.class)
+                .invoke(bolt, block, owner, "private");
+        try {
+            api.getMethod("saveProtection", protectionType).invoke(bolt, protection);
+            Object installed = Objects.requireNonNull(find.invoke(bolt, block), "Bolt protection did not register");
+            var canAccess = api.getMethod("canAccess", protectionType, UUID.class, String[].class);
+            check(Boolean.TRUE.equals(canAccess.invoke(bolt, installed, owner, new String[] {"open", "destroy"})),
+                    "Fixture owner lacks Bolt access");
+            InventoryOpenEvent opening = new InventoryOpenEvent(
+                    AutoSellRuntimeChecks.view(player, physical, Bukkit.createInventory(null, 36)));
+            checkBoltCancellation(bolt, opening);
+            checkBoltCancellation(bolt, new BlockBreakEvent(block, player));
+            check(LootChestUtils.isLootChest(block.getLocation()) == chest
+                            && chest.getLastReset() == lastReset
+                            && block.getState() instanceof Container remaining
+                            && Arrays.equals(contents, remaining.getInventory().getContents()),
+                    "Denied Bolt action changed the chest, its loot, or its respawn clock");
+        } finally {
+            remove.invoke(bolt, protection);
+        }
+        check(find.invoke(bolt, block) == null, "Synthetic Bolt protection was not removed");
+    }
+
+    private static <T extends Event & Cancellable> void checkBoltCancellation(Plugin bolt, T event)
+            throws org.bukkit.event.EventException {
+        check(!event.isCancelled(), "Bolt test event must start uncancelled");
+        for (var listener : event.getHandlers().getRegisteredListeners()) {
+            if (listener.getPlugin() == bolt) {
+                listener.callEvent(event);
+            } else if (listener.getPlugin() == Main.getInstance()) {
+                check(event.isCancelled(), "Bolt did not cancel " + event.getEventName() + " before LootChest");
+                listener.callEvent(event);
+            }
+        }
+        check(event.isCancelled(), "Bolt did not cancel " + event.getEventName());
     }
 
     private static void prepare() {

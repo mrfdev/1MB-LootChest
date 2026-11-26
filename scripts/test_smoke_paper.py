@@ -97,6 +97,30 @@ class StableSmokeTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Expected CMILib plugin'):
                 SMOKE.require_plugin_version(jar, 'CMILib', '9.8.11.0')
 
+    def test_disposable_integrations_require_exact_descriptors_and_the_autosell_pair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            coordinates = []
+            for name, version, descriptor in ((SMOKE.AUTOSELL_CORE, '1.0.4-834', 'plugin.yml'),
+                                              (SMOKE.AUTOSELL_PLUGIN, '1.0.4-834', 'plugin.yml'),
+                                              ('Bolt', '1.2.37', 'paper-plugin.yml')):
+                path = root / f'{name}.jar'
+                with zipfile.ZipFile(path, 'w') as zipped:
+                    zipped.writestr(descriptor, f'name: {name}\nversion: "{version}"\n')
+                coordinates.append((name, version, str(path)))
+            self.assertEqual(
+                {name: (Path(path).resolve(), version, SMOKE.sha256(Path(path)))
+                 for name, version, path in coordinates},
+                SMOKE.validate_integrations(coordinates))
+            with self.assertRaisesRegex(RuntimeError, 'matching Core fixture'):
+                SMOKE.validate_integrations(coordinates[1:])
+            with self.assertRaisesRegex(RuntimeError, 'Duplicate disposable integration'):
+                SMOKE.validate_integrations(coordinates + coordinates[-1:])
+            with self.assertRaisesRegex(RuntimeError, 'Unsupported disposable integration'):
+                SMOKE.validate_integrations([('CMI', '9.8.12.0', coordinates[-1][2])])
+            with self.assertRaisesRegex(RuntimeError, 'Expected Bolt version 1.2.20'):
+                SMOKE.validate_integrations([('Bolt', '1.2.20', coordinates[-1][2])])
+
     def test_failed_hook_fixture_only_packages_a_guarded_plugin_class(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

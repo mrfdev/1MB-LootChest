@@ -4,7 +4,7 @@ Lootbox is the custom 1MoreBlock edition of LootChest. It creates repeatable,
 staff-configured loot containers with randomized contents, respawn timers,
 announcements, particles, and CMI holograms.
 
-The maintained target is **Paper 26.3 build 241 (STABLE)** with **Java 25 bytecode**,
+The maintained target is **Paper 26.3 build 263 (STABLE)** with **Java 25 bytecode**,
 built using **Oracle JDK 25** and tested locally on **Oracle JDK 27**. Paper requires
 Java 25 or newer. Stable 26.3 is the target for future development and tests;
 manual gameplay approval is still required before promoting a release live.
@@ -15,8 +15,8 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 
 | Component | Target |
 | --- | --- |
-| Server | Paper 26.3 build 241 (`STABLE`) |
-| Paper API | `26.3.build.241-stable` |
+| Server | Paper 26.3 build 263 (`STABLE`) |
+| Paper API | `26.3.build.263-stable` |
 | Java bytecode | Java 25 |
 | Maven and compiler JDK | Installed Oracle JDK 25 |
 | Unit, integration and Paper test JDK | Installed Oracle JDK 27 |
@@ -50,6 +50,7 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 - [Local build and JDK setup](docs/build.md)
 - [Integrations](docs/integrations.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Paper 263 compatibility record](docs/releases/compatibility-2026-11-26.md)
 - [CMI hologram verification on Paper 257](docs/releases/cmi-holograms-2026-11-22.md)
 - [CMI hologram verification on Paper 256](docs/releases/cmi-holograms-2026-11-19.md)
 - [AutoSell protection and Paper 241 verification](docs/releases/autosell-2026-11-04.md)
@@ -78,18 +79,17 @@ artifact; older snapshots and build 224 are historical releases.
 
 Build 231 added the Oracle 25/27 workflow, AutoSell protection and Paper 26.3
 build 241 pins. Build 232 enables CMI holograms based on the available API and
-records compatibility checks on Paper 26.3 builds 256 and 257.
+targets Paper 26.3 build 263 with CMI `9.8.12.0` and CMILib `1.6.1.4`.
 Manual gameplay approval remains pending. The earlier 26.2 snapshot is
 `v2.5.9.2-paper-26.2`; see the
 [snapshot evidence](docs/releases/paper-26.2-snapshot.md). The stopped instance at
 `servers/Paper-26.2/` remains intact beside `servers/Paper-26.3/`.
 
-Until build 231 is gameplay-approved and promoted to `master`,
-start future work from `codex/lootchest-autosell-guard` so development keeps the
-Oracle toolchain, AutoSell protection and current stable pins:
+Until the candidate is gameplay-approved and promoted to `master`, start future
+work from `codex/lootchest-cmi-hologram-compatibility`.
 
 ```bash
-git switch codex/lootchest-autosell-guard
+git switch codex/lootchest-cmi-hologram-compatibility
 git switch -c codex/<short-feature-name>
 ```
 
@@ -189,23 +189,12 @@ adapters were removed after build 197. Every artifact embeds its build number,
 source commit, clean/dirty state, Paper target/build/channel/API, Java target,
 and filename. These details are printed during startup and by `/lc info`.
 
-Run the repeatable local smoke test against the exact clean candidate:
-
-```bash
-./scripts/smoke-paper-26.3.py \
-  target/1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar
-```
-
-The runner uses the maintained `servers/Paper-26.3/1MB-minecraft.sh` launcher
-with dynamically selected Oracle JDK 27, checks the pinned server checksum and release metadata, and requires
-available local ports. It verifies plugin enable, info/help/list/reload/despawn/
-respawn/audit, malformed reload recovery, custom-item metadata, a cold restart,
-saved definitions, clean shutdown and port release. Logs remain under
-`target/smoke-paper-26.3/`. The legacy 26.2 runner is retained for rollback checks.
-See [the local test setup](docs/test-server.md) and
-[the stable migration record](docs/releases/paper-26.3-stable.md) for results and
-manual checks. The [2026-09-25 alpha upgrade](docs/releases/paper-26.3.md) remains
-as historical evidence.
+Run the [fresh loopback smoke profiles](docs/test-server.md#current-disposable-smoke)
+against the clean candidate. The runner uses dynamically selected Oracle JDK 27,
+checks the pinned Paper checksum and integration versions, and saves both
+cold-boot logs and results under `target/smoke-paper-26.3/`. The
+[stable migration record](docs/releases/paper-26.3-stable.md) and
+[2026-09-25 alpha upgrade](docs/releases/paper-26.3.md) preserve the earlier runs.
 
 ## Developer API
 

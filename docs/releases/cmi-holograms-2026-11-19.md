@@ -31,7 +31,7 @@ is unavailable before they can create blocks or holograms.
 
 ## Verification
 
-The smoke profile is documented in [local test setup](../test-server.md#cmi-compatibility-smoke).
+The smoke profile is documented in [local test setup](../test-server.md#current-disposable-smoke).
 The control used CMI `9.8.11.0` and CMILib `1.6.1.0` on the same Paper 256
 and LootChest 231 binaries and passed the two-boot server-side checks. It
 created 26 registry entries, advanced the countdown in place, returned to 26

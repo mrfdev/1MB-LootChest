@@ -2,7 +2,7 @@
 
 ## Lootbox Does Not Enable
 
-Confirm the maintained Paper 26.3 build 241 (`STABLE`) target and the actual
+Confirm the maintained Paper 26.3 build 263 (`STABLE`) target and the actual
 server Java version first. Paper requires Java 25 or newer; the project tests
 on installed Oracle JDK 27 and compiles with dynamically selected Oracle JDK 25
 to Java 25 bytecode. `UnsupportedClassVersionError` means the runtime is too old
@@ -37,14 +37,18 @@ AutoSell exemption to items after a player collects them.
 
 ## Hologram Is Missing
 
-- Confirm CMI and CMILib are both enabled. The [integration guide](integrations.md#cmi-and-cmilib)
-  lists previously verified pairs.
-- Confirm `UseHologram: true`.
-- Run `/lc reload`, then `/lc respawnall`.
-- Run `/lc info` and check the `Holograms` status line.
-- Check the startup log for the dependency or hologram API failure reported by
-  LootChest.
-- Use `/lc setholo <name> <text>`; `none`, `_`, and blank-like values disable it.
+1. Run `/lc info` and check the `Holograms` line for the hook status and detected
+   CMI and CMILib versions. The [integration guide](integrations.md#cmi-and-cmilib)
+   lists verified pairs.
+2. Confirm both plugins are enabled and `UseHologram: true`. If the hook is
+   unavailable, check the LootChest warning for the cause. Restart Paper after
+   replacing either dependency.
+3. After correcting the configuration or reloading CMI's holograms, run
+   `/lc reload` and wait for it to finish.
+4. If one Lootbox still has no display, run `/lc audit <name>` to check its
+   container and hologram state. Check its `holo` field in `data.yml` or set the
+   text with `/lc setholo <name> <text>`. Values such as `none`, `_`, and an empty
+   string suppress the display.
 
 ## Particle Is Missing
 

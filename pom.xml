@@ -22,15 +22,15 @@
         <revision>2.5.9.3</revision>
         <buildNumber>232</buildNumber>
         <paperVersion>26.3</paperVersion>
-        <paperBuild>241</paperBuild>
+        <paperBuild>263</paperBuild>
         <paperChannel>STABLE</paperChannel>
-        <paperApiVersion>26.3.build.241-stable</paperApiVersion>
-        <paperSha256>ea1081663127a4256ca8ce500899a44b896c3a834a8bfac65d1e58ee1f1bee13</paperSha256>
+        <paperApiVersion>26.3.build.263-stable</paperApiVersion>
+        <paperSha256>949a1b05063d5bfd9ca324509d1d4726f2051e5bc81bc5f6f5d96f56f3a6e392</paperSha256>
         <cmiApiVersion>9.8.6.4</cmiApiVersion>
         <cmiLibApiVersion>1.5.9.6</cmiLibApiVersion>
-        <cmiTestedVersion>9.8.11.0</cmiTestedVersion>
-        <cmiLibTestedVersion>1.6.1.0</cmiLibTestedVersion>
-        <cmiAdditionalTestedPairs>9.8.11.2/1.6.1.3,9.8.12.0/1.6.1.3</cmiAdditionalTestedPairs>
+        <cmiTestedVersion>9.8.12.0</cmiTestedVersion>
+        <cmiLibTestedVersion>1.6.1.4</cmiLibTestedVersion>
+        <cmiAdditionalTestedPairs>9.8.11.0/1.6.1.0,9.8.11.2/1.6.1.3,9.8.12.0/1.6.1.3</cmiAdditionalTestedPairs>
         <junitVersion>6.0.3</junitVersion>
         <lombokVersion>1.18.46</lombokVersion>
     </properties>
