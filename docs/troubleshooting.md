@@ -70,6 +70,16 @@ than assuming it returned to the original block.
 When the log says no valid respawn location was found, review water, support block,
 height, world-border, and random-radius settings.
 
+## Seasonal World Is Unloaded
+
+If `/lc audit <name>` reports a definition as deferred because its world is
+unloaded, the definition is still saved in `data.yml`. To quiet its per-Lootbox
+warning during startup and ordinary reloads, add the exact world name to
+[`Quiet_Unloaded_Worlds`](configuration.md#reload-and-restart-behavior). Use
+`/lc reload --warn-unloaded` to see the warnings in the server log for one reload.
+When all worlds required by the definition are loaded, run `/lc reload` and use
+`/lc audit <name>` to verify activation.
+
 ## Container Cannot Be Placed Nearby
 
 Lootbox prevents supported containers from being placed next to an active saved

@@ -26,6 +26,9 @@ ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]')
 CMI_ACTIVE = 26
 CMI_DEFERRED = 4
 DEFERRED_WORLD = 'unloaded_halloween_fixture'
+HALLOWEEN_CHESTS = tuple(f'Halloween{number:02}' for number in range(1, CMI_DEFERRED + 1))
+UNLOADED_WARNING = re.compile(r"\[LootChest\] Could not load LootChest '([^']+)': world '([^']+)' is not loaded\.")
+QUIET_WORLD_SETTING = re.compile(rf'^Quiet_Unloaded_Worlds:[ \t]*\n[ \t]*- {DEFERRED_WORLD}\n', re.MULTILINE)
 FIXTURE_BOUNDS = '0 -48 47 -17'
 CMI_UNTESTED = 'CMI holograms are running with an unvalidated version pair.'
 CMI_FALLBACK = 'LootChest will continue without holograms.'
@@ -183,8 +186,10 @@ def stopped():
 def cmi_fixture():
     lines = ['chests:']
     for number in range(CMI_ACTIVE + CMI_DEFERRED):
-        name = 'stable_smoke_metadata' if number == 0 else f'cmi_smoke_{number:02}'
         deferred = number >= CMI_ACTIVE
+        name = 'stable_smoke_metadata' if number == 0 else f'cmi_smoke_{number:02}'
+        if deferred:
+            name = HALLOWEEN_CHESTS[number - CMI_ACTIVE]
         world = DEFERRED_WORLD if deferred else 'spawn'
         label = 'Smoke Chest Alpha' if number == 0 else f'Smoke Chest {number:02}'
         x, z = (8, -40) if number == 0 else (24 + 4 * ((number - 1) % 5),
@@ -334,11 +339,15 @@ def run_disposable_smoke(args, jdk, jar, artifact_sha, release, runtime):
             (instance / 'whitelist.json').write_text(json.dumps([
                 {'name': 'LootChestViewer', 'uuid': 'fdd9ca9a-9b6e-3cdd-bf8b-6e543c330610'},
             ]) + '\n')
-        (data_dir / 'config.yml').write_text(
+        fixture_config = (
             'UseHologram: true\nHologram_distance_to_chest: 1.2\nParticles:\n  enable: true\n'
             'Timer_on_hologram:\n  Show_Timer_On_Hologram: true\n'
             "  Hours_Separator: 'h '\n  Minutes_Separator: 'm '\n  Seconds_Separator: 's'\n"
             "  Format: '%Hologram %Hours%Hsep%Minutes%Msep%Seconds%Ssep'\n")
+        config_path = data_dir / 'config.yml'
+        if args.check_unloaded_world_warnings:
+            fixture_config += f'Quiet_Unloaded_Worlds:\n  - {DEFERRED_WORLD}\n'
+        config_path.write_text(fixture_config)
         (data_dir / 'data.yml').write_text(cmi_fixture())
         (logdir / 'lootchest-build.properties').write_text(''.join(f'{key}={value}\n'
                                                                 for key, value in release.items()))
@@ -347,6 +356,10 @@ def run_disposable_smoke(args, jdk, jar, artifact_sha, release, runtime):
         saved = []
         with installed_probe(plugins):
             for boot in (1, 2):
+                if boot == 2 and args.check_unloaded_world_warnings:
+                    config, removed = QUIET_WORLD_SETTING.subn('', config_path.read_text())
+                    require(removed == 1, 'Expected one saved quiet-world setting before the default-config boot')
+                    config_path.write_text(config)
                 raw = logdir / f'boot-{boot}.raw.log'
                 with raw.open('w') as output:
                     run_boot(output, raw, boot, env, None, release, plugins, args.without_integrations,
@@ -354,7 +367,7 @@ def run_disposable_smoke(args, jdk, jar, artifact_sha, release, runtime):
                              launch=[str(jdk / 'bin/java'), '-Xms512M', '-Xmx1536M',
                                      '-Dlootchest.smoke=true', '-jar', paper.name, 'nogui'],
                              disposable_profile=args, integrations=integrations)
-                require(re.search(r'^UseHologram: true\s*$', (data_dir / 'config.yml').read_text(), re.MULTILINE),
+                require(re.search(r'^UseHologram: true\s*$', config_path.read_text(), re.MULTILINE),
                         'The saved hologram preference changed')
                 data = (data_dir / 'data.yml').read_text()
                 (logdir / f'data-after-boot-{boot}.yml').write_text(data)
@@ -392,6 +405,8 @@ def run_disposable_smoke(args, jdk, jar, artifact_sha, release, runtime):
             'multiverse': ('creation and LootChest reload activated the four deferred definitions; '
                            'all four deferred again on cold startup with world auto-load disabled'
                            if 'Multiverse-Core' in integrations else None),
+            'unloaded_world_warnings': ('quiet startup/reload, one-shot override, unlisted world and default warnings; '
+                                        'preserved saved definitions' if args.check_unloaded_world_warnings else None),
             'untested_pair_warning': args.expect_untested_warning,
             'client_witness': [path.read_text().strip() for path in sorted(logdir.glob('*.observed.txt'))],
         }, indent=2) + '\n')
@@ -416,6 +431,8 @@ def run():
                         help='Allow the loopback LootChestViewer and pause between CMI stages')
     parser.add_argument('--expect-untested-warning', action='store_true',
                         help='Require the unvalidated-pair warning with this artifact and runtime pair')
+    parser.add_argument('--check-unloaded-world-warnings', action='store_true',
+                        help='Verify selective unloaded-world warnings and the reload override in a fresh fixture')
     parser.add_argument('--integration', action='append', nargs=3, default=[], metavar=('NAME', 'VERSION', 'JAR'),
                         help='Also exercise an explicit plugin in the fresh CMI fixture; may be repeated')
     args = parser.parse_args()
@@ -437,6 +454,8 @@ def run():
         parser.error('the CMI options require --cmi-holograms')
     if args.integration and (not args.cmi_holograms or args.fail_cmi_hook):
         parser.error('--integration requires the working disposable --cmi-holograms profile')
+    if args.check_unloaded_world_warnings and not args.paper_jar:
+        parser.error('--check-unloaded-world-warnings requires a disposable profile')
     jdk = resolve_jdk(27, 'ONE_MB_TEST_JAVA_HOME')
     runtime_properties = java_properties(jdk)
     require(INSTANCE.is_dir() and INSTANCE.resolve() == INSTANCE,
@@ -564,7 +583,49 @@ def disposable_hologram_status(profile):
     return versions if profile.expect_untested_warning else f'enabled | {versions}'
 
 
-def run_disposable_lifecycle(command, log, wait_for, evidence, boot, profile):
+def require_unloaded_warnings(text, expected, phase):
+    warnings = sorted(UNLOADED_WARNING.findall(text))
+    require(warnings == sorted(expected), f'{phase}: expected unloaded-world warnings {expected}, got {warnings}')
+
+
+def check_unloaded_reload_warnings(command, log, response, data_path, boot, halloween_warnings):
+    def reload_with_warnings(text, expected):
+        offset = len(log())
+        command(text, response)
+        require_unloaded_warnings(log()[offset:], expected, text)
+
+    original_data = data_path.read_bytes()
+    reload_with_warnings('lc reload', () if boot == 1 else halloween_warnings)
+    if boot == 1:
+        reload_with_warnings('lc reload --warn-unloaded', halloween_warnings)
+        reload_with_warnings('lc reload', ())
+        require(data_path.read_bytes() == original_data, 'Quiet and forced reloads changed saved definitions')
+
+        config_path = data_path.with_name('config.yml')
+        quiet_config = config_path.read_text()
+        default_config, replaced = QUIET_WORLD_SETTING.subn('Quiet_Unloaded_Worlds: []\n', quiet_config)
+        require(replaced == 1, 'Expected one saved quiet-world setting before toggling it')
+        try:
+            config_path.write_text(default_config)
+            reload_with_warnings('lc reload', halloween_warnings)
+        finally:
+            config_path.write_text(quiet_config)
+
+        # Move one deferred definition to an unlisted test world for one reload.
+        unexpected_world = 'unexpected_unloaded_fixture'
+        changed_data = original_data.replace(f'      world: {DEFERRED_WORLD}\n'.encode(),
+                                             f'      world: {unexpected_world}\n'.encode(), 1)
+        require(changed_data != original_data, 'Could not change the synthetic deferred world')
+        try:
+            data_path.write_bytes(changed_data)
+            reload_with_warnings('lc reload', [(HALLOWEEN_CHESTS[0], unexpected_world)])
+        finally:
+            data_path.write_bytes(original_data)
+        reload_with_warnings('lc reload', ())
+    require(data_path.read_bytes() == original_data, 'Unloaded-world warning checks changed saved definitions')
+
+
+def run_disposable_lifecycle(command, log, wait_for, evidence, boot, profile, data_path):
     fallback = profile.without_integrations or profile.fail_cmi_hook
     startup = f'Activated {CMI_ACTIVE} of {CMI_ACTIVE + CMI_DEFERRED} saved LootChests'
     deferred = f'{CMI_DEFERRED} because a world is unavailable, and failed 0 unexpectedly.'
@@ -572,6 +633,9 @@ def run_disposable_lifecycle(command, log, wait_for, evidence, boot, profile):
     wait_for(startup)
     require(any(startup in line and f'rejected 0 malformed, deferred {deferred}' in line
                 for line in log().splitlines()), 'Unexpected saved-chest activation result')
+    halloween_warnings = [(name, DEFERRED_WORLD) for name in HALLOWEEN_CHESTS]
+    if profile.check_unloaded_world_warnings:
+        require_unloaded_warnings(log(), () if boot == 1 else halloween_warnings, f'boot {boot} startup')
     command('lc help', '/lc help -')
     command('lc list', 'LootChests:')
     command(f'execute in minecraft:overworld run forceload add {FIXTURE_BOUNDS}', 'force load')
@@ -614,8 +678,12 @@ def run_disposable_lifecycle(command, log, wait_for, evidence, boot, profile):
             command('minecraft:gamemode creative LootChestViewer', 'Creative Mode')
         command('minecraft:tp LootChestViewer 8.5 200 -36.5 180 -3', 'Teleported LootChestViewer')
     witness('startup' if boot == 1 else 'cold-restart')
-    command('lc reload', f'Reload completed with inactive saved definitions: 0 rejected, '
-                        f'{CMI_DEFERRED} world-deferred, and 0 failed.')
+    reload_response = ('Reload completed with inactive saved definitions: 0 rejected, '
+                       f'{CMI_DEFERRED} world-deferred, and 0 failed.')
+    if profile.check_unloaded_world_warnings:
+        check_unloaded_reload_warnings(command, log, reload_response, data_path, boot, halloween_warnings)
+    else:
+        command('lc reload', reload_response)
     command('lc info', disposable_hologram_status(profile))
     check_effects()
     if not fallback:
@@ -699,7 +767,8 @@ def run_boot(output, raw, boot, env, props, release, plugins, without_integratio
                 wait_for(f'Using CMI holograms: CMI {disposable_profile.cmi_version} / CMILib {disposable_profile.cmilib_version}')
             if disposable_profile.fail_cmi_hook:
                 wait_for('Failed-hook fixture enabled without the CMI hologram API')
-            run_disposable_lifecycle(command, log, wait_for, raw.parent, boot, disposable_profile)
+            run_disposable_lifecycle(command, log, wait_for, raw.parent, boot, disposable_profile,
+                                     plugins / 'LootChest/data.yml')
             if integrations and 'Bolt' in integrations:
                 command('lootchestprobe bolt',
                         'PROBE PASS Bolt private protection denied opening and breaking without changing loot')
@@ -715,6 +784,15 @@ def run_boot(output, raw, boot, env, props, release, plugins, without_integratio
                 active = CMI_ACTIVE + CMI_DEFERRED
                 command(f'lootchestprobe holograms {active}',
                         f'PROBE PASS CMI registry, transience and text updates ({active} holograms)')
+                if disposable_profile.check_unloaded_world_warnings:
+                    for name in HALLOWEEN_CHESTS:
+                        offset = len(log())
+                        command(f'lc audit {name}', 'Read-only audit complete')
+                        report = log()[offset:]
+                        require(f'Lootbox audit: {name}' in report
+                                and 'Container saved CHEST, live CHEST, state present' in report
+                                and 'No lifecycle inconsistencies were found.' in report,
+                                f'{name} did not activate after the world loaded')
             stop_boot(process, command, log, raw, cmi=not fallback, fallback=fallback,
                       failed_hook=disposable_profile.fail_cmi_hook)
             require(log().count(CMI_UNTESTED) == int(disposable_profile.expect_untested_warning),

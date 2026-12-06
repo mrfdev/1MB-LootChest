@@ -12,6 +12,6 @@ paper_build: "263"
 paper_channel: STABLE
 paper_api: 26.3.build.263-stable
 plugin_version: 2.5.9.3
-build_number: "232"
+build_number: "233"
 official_project: true
 repository: mrfdev/1MB-LootChest

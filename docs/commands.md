@@ -23,7 +23,7 @@ check.
 | `/lc despawn <name>` | Console/player | Hide one physical container while retaining its saved definition. |
 | `/lc despawnall [world]` | Console/player | Hide all physical containers, optionally in one world. |
 | `/lc remove <name>` | Console/player | Permanently delete the saved Lootbox definition and its display. |
-| `/lc reload` | Console/player | Reload configuration, locale, and chest data, then respawn loaded boxes. |
+| `/lc reload [--warn-unloaded]` | Console/player | Reload configuration, locale, and chest data, then respawn loaded boxes. The optional flag shows unloaded-world warnings in the server log for this reload, including worlds listed in `Quiet_Unloaded_Worlds`. |
 | `/lc randomspawn <name> <radius>` | Console/player | Set the random spawn radius and respawn the box. Use `0` to return it to its saved origin. |
 | `/lc maxfilledslots <name> <number>` | Console/player | Limit how many reward slots can be populated; use `0` for no limit. |
 | `/lc setholo <name> <text>` | Console/player | When `UseHologram` is enabled, save MiniMessage-capable hologram text and refresh the display if the hook is available. Use `none` to hide that box's hologram. |

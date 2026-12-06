@@ -2,9 +2,9 @@
 
 This roadmap began with the Paper 26.2 / Java 25 CMI baseline. `master` preserves
 the gameplay-approved build 230 on Paper 26.3 build 207. The current candidate
-is build 232. It carries forward the Oracle 25/27 workflow and AutoSell
-collection protection from build 231 and checks for the CMI hologram API at
-runtime. Manual gameplay approval remains pending.
+is build 233. It adds unloaded-world warning controls and carries forward the
+Oracle 25/27 workflow, AutoSell collection protection and runtime CMI hologram
+API checks. Manual gameplay approval remains pending.
 
 - [x] **Release baseline discipline**
   - [x] Preserve build 196 with the `1mb-lootchest-v2.5.9.1-build196-2026-snapshot` tag.
@@ -89,4 +89,5 @@ runtime. Manual gameplay approval remains pending.
   - [x] Check AutoSell before opening, inventory actions, breaking, direct grants and marked ground-loot pickup; preserve item metadata.
   - [x] Verify build 231 from clean source with unit and integration tests, Python checks, and integrated and standalone Paper smoke profiles. See the [AutoSell verification record](docs/releases/autosell-2026-11-04.md).
   - [x] In build 232, enable CMI holograms when the API is available and preserve the configured preference if the hook fails.
-  - [ ] Complete real Java and Bedrock client gameplay approval on the full plugin stack for the exact build 232 candidate, including the [AutoSell collection checks](docs/release-process.md#candidate-checklist).
+  - [x] In build 233, allow staff to quiet warnings for known unloaded worlds and show them on demand during a reload.
+  - [ ] Complete real Java and Bedrock client gameplay approval on the full plugin stack for the exact build 233 candidate, including the [AutoSell collection checks](docs/release-process.md#candidate-checklist).

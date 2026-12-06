@@ -21,7 +21,7 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 | Maven and compiler JDK | Installed Oracle JDK 25 |
 | Unit, integration and Paper test JDK | Installed Oracle JDK 27 |
 | Plugin version | `2.5.9.3` |
-| Candidate build | `232` |
+| Candidate build | `233` |
 | Main command | `/lootchest`, alias `/lc` |
 | Holograms | Optional, with enabled CMI and CMILib and a working hologram API. See [tested versions](docs/integrations.md#cmi-and-cmilib). |
 
@@ -38,6 +38,7 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 - AutoSell checks before opening or collecting loot, including items dropped from a Lootbox.
 - MiniMessage formatting for locale, console, menu, notification, and hologram text.
 - Persistent chest definitions in `plugins/LootChest/data.yml`.
+- Configurable unloaded-world warnings for seasonal worlds, with an on-demand reload option.
 
 ## Documentation
 
@@ -80,16 +81,17 @@ artifact; older snapshots and build 224 are historical releases.
 Build 231 added the Oracle 25/27 workflow, AutoSell protection and Paper 26.3
 build 241 pins. Build 232 enables CMI holograms based on the available API and
 targets Paper 26.3 build 263 with CMI `9.8.12.0` and CMILib `1.6.1.4`.
+Build 233 adds `Quiet_Unloaded_Worlds` and `/lc reload --warn-unloaded`.
 Manual gameplay approval remains pending. The earlier 26.2 snapshot is
 `v2.5.9.2-paper-26.2`; see the
 [snapshot evidence](docs/releases/paper-26.2-snapshot.md). The stopped instance at
 `servers/Paper-26.2/` remains intact beside `servers/Paper-26.3/`.
 
 Until the candidate is gameplay-approved and promoted to `master`, start future
-work from `codex/lootchest-cmi-hologram-compatibility`.
+work from `codex/quiet-unloaded-world-warnings`.
 
 ```bash
-git switch codex/lootchest-cmi-hologram-compatibility
+git switch codex/quiet-unloaded-world-warnings
 git switch -c codex/<short-feature-name>
 ```
 
@@ -153,7 +155,7 @@ target/1MB-LootChest-v<version>-<build>-CMI-j25-26.3.jar
 The current compatibility candidate is:
 
 ```text
-target/1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar
+target/1MB-LootChest-v2.5.9.3-233-CMI-j25-26.3.jar
 ```
 
 The latest gameplay-approved release is preserved separately from the candidate:

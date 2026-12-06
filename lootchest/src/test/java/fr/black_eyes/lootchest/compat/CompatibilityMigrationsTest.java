@@ -112,6 +112,8 @@ class CompatibilityMigrationsTest {
                   - "/lc removeAllHolo"
                   - "/lc list"
                   - "<#a6e3a1>/lc audit <#6c7086>- Inspect lifecycle consistency without making changes"
+                  - "<#a6e3a1>/lc reload <#6c7086>- Reload and respawn all Lootboxes"
+                  - "Custom /lc reload help"
                 """);
 
         assertTrue(CompatibilityMigrations.migrateLanguage(language));
@@ -123,7 +125,9 @@ class CompatibilityMigrationsTest {
                         "My custom Paper 26.2 help",
                         "/lc info",
                         "/lc list",
-                        "<#a6e3a1>/lc audit <#bac2de>[chest] <#6c7086>- Inspect all Lootboxes or one named Lootbox"),
+                        "<#a6e3a1>/lc audit <#bac2de>[chest] <#6c7086>- Inspect all Lootboxes or one named Lootbox",
+                        "<#a6e3a1>/lc reload <#bac2de>[--warn-unloaded] <#6c7086>- Reload Lootbox and optionally show unloaded-world warnings",
+                        "Custom /lc reload help"),
                 language.getStringList("help"));
         assertNull(language.get("enabledFallEffect"));
         assertNull(language.get("disabledFallEffect"));

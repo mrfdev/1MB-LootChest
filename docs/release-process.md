@@ -4,8 +4,9 @@
 build 230, commit `3dc612feb28e`, tested on Paper 26.3 build 207 and tagged
 `1mb-lootchest-v2.5.9.3-build230-approved`. See the
 [approval record](releases/compatibility-2026-10-20.md#approval-record) for its
-artifact identity. Build 232 is the current candidate, compiled against Paper
-26.3 build 263 with CMI `9.8.12.0` and CMILib `1.6.1.4` runtime coverage.
+artifact identity. Build 233 is the current candidate. It adds unloaded-world
+warning controls and carries forward the Paper 26.3 build 263 target with CMI
+`9.8.12.0` and CMILib `1.6.1.4` runtime coverage.
 Manual gameplay approval remains pending. Development and candidate testing
 happen on a `codex/<feature>` branch. Source approval and deployment are separate.
 
@@ -13,10 +14,10 @@ happen on a `codex/<feature>` branch. Source approval and deployment are separat
 
 1. Start from the current verified source and create a feature branch. Until
    the candidate is approved into `master`, continue from
-   `codex/lootchest-cmi-hologram-compatibility`.
+   `codex/quiet-unloaded-world-warnings`.
 2. Increment `revision` for a semantic release and increment `buildNumber`
    exactly once in the root `pom.xml`. This release reserves version `2.5.9.3`
-   and build `232` for the CMI compatibility update. Reuse that number after failures.
+   and build `233` for the unloaded-world warning update. Reuse that number after failures.
 3. Implement and locally verify the focused change.
 4. Commit the candidate source on the feature branch.
 5. Build from that clean commit with `./mvnw clean verify` from the repository

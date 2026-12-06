@@ -1,5 +1,7 @@
 package fr.black_eyes.lootchest;
 
+import java.util.Set;
+
 import lombok.Getter;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -48,6 +50,7 @@ public final boolean saveDataFileDuringReload,
 		spawnOnNonSolidBlocks;
 public boolean worldborderCheckForSpawn, usehologram;
 
+public final Set<String> quietUnloadedWorlds;
 
 public final String partDefaultParticle,
 		partFallbackParticle,
@@ -112,6 +115,7 @@ public Config(FileConfiguration config) {
 	removeEmptyChests = config.getBoolean("RemoveEmptyChests");
 	debug = config.getBoolean("Debug");
 	consoleMessages = config.getBoolean("ConsoleMessages");
+	quietUnloadedWorlds = Set.copyOf(config.getStringList("Quiet_Unloaded_Worlds"));
 	removeChestAfterFirstOpening = config.getBoolean("RemoveChestAfterFirstOpening");
 	preventHopperPlacingUnderLootChest = config.getBoolean("PreventHopperPlacingUnderLootChest");
 	partEnable = config.getBoolean("Particles.enable");

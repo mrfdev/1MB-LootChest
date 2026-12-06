@@ -1,6 +1,6 @@
 # Local build and JDK setup
 
-The current candidate is build 232 on Paper 26.3 STABLE build 263. The
+The current candidate is build 233 on Paper 26.3 STABLE build 263. The
 [Paper 263 compatibility record](releases/compatibility-2026-11-26.md) covers the
 current target. The [Paper 257 record](releases/cmi-holograms-2026-11-22.md)
 preserves the previous hologram checks. The

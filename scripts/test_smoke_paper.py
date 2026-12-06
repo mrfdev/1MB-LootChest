@@ -76,7 +76,7 @@ class StableSmokeTest(unittest.TestCase):
 
     def test_cmi_fixture_has_distinct_active_positions_and_four_deferred_definitions(self):
         fixture = SMOKE.cmi_fixture()
-        names = re.findall(r'^  ([a-z0-9_]+):$', fixture, re.MULTILINE)
+        names = re.findall(r'^  ([A-Za-z0-9_]+):$', fixture, re.MULTILINE)
         self.assertEqual(30, len(names))
         self.assertEqual(30, len(set(names)))
         positions = re.findall(r'      world: ([^\n]+)\n      x: ([-0-9]+)\n      y: 200\n      z: ([-0-9]+)',
@@ -85,6 +85,7 @@ class StableSmokeTest(unittest.TestCase):
         self.assertEqual(26, len(active))
         self.assertIn(('spawn', '8', '-40'), active)
         self.assertEqual(4, sum(position[0] == 'unloaded_halloween_fixture' for position in positions))
+        self.assertEqual(['Halloween01', 'Halloween02', 'Halloween03', 'Halloween04'], names[-4:])
 
     def test_cmi_runtime_refuses_a_wrong_plugin_or_pair_version(self):
         with tempfile.TemporaryDirectory() as directory:

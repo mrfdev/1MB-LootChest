@@ -127,7 +127,7 @@ help:
   - '<#a6e3a1>/lc locate <#6c7086>- Show Lootbox locations'
   - '<#a6e3a1>/lc maxfilledslots <#bac2de>\<name> \<number> <#6c7086>- Limit filled slots'
   - '<#a6e3a1>/lc randomspawn <#bac2de>\<name> \<radius> <#6c7086>- Configure random spawning'
-  - '<#a6e3a1>/lc reload <#6c7086>- Reload and respawn all Lootboxes'
+  - '<#a6e3a1>/lc reload <#bac2de>[--warn-unloaded] <#6c7086>- Reload Lootbox and optionally show unloaded-world warnings'
   - '<#a6e3a1>/lc remove <#bac2de>\<name> <#6c7086>- Delete a Lootbox'
   - '<#a6e3a1>/lc respawn <#bac2de>\<name> <#6c7086>- Force a respawn'
   - '<#a6e3a1>/lc respawnall <#bac2de>[world] <#6c7086>- Force all LootChests to respawn'

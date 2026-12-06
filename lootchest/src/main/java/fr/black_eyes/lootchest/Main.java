@@ -198,7 +198,7 @@ public class Main extends JavaPlugin {
 		failedChestDefinitions.clear();
 		for (String chestName : configFiles.getLoadableChestNames()) {
 			try {
-				if (loadChestDefinition(chestName) == ChestDefinitionLoadResult.LOADED) {
+				if (loadChestDefinition(chestName, configs.quietUnloadedWorlds) == ChestDefinitionLoadResult.LOADED) {
 					spawnLoadedChestSafely(lootChest.get(chestName), true);
 				}
 			} catch (RuntimeException | LinkageError activationFailure) {
@@ -417,7 +417,7 @@ public class Main extends JavaPlugin {
 		// Preserve the established startup timing while moving task ownership into the registry.
 		taskRegistry.runLater(STARTUP_TASK, () -> {
 			Messages.log("Loading chests...");
-			loadChestDefinitions(false, () -> Messages.log("Plugin loaded"));
+			loadChestDefinitions(false, configs.quietUnloadedWorlds, () -> Messages.log("Plugin loaded"));
 		}, countdown + 20L);
 	}
 
@@ -426,6 +426,14 @@ public class Main extends JavaPlugin {
 	}
 
 	public boolean reloadLootChests(
+			Runnable completion,
+			Runnable failure,
+			Runnable committedActivationFailure) {
+		return reloadLootChests(false, completion, failure, committedActivationFailure);
+	}
+
+	public boolean reloadLootChests(
+			boolean warnUnloaded,
 			Runnable completion,
 			Runnable failure,
 			Runnable committedActivationFailure) {
@@ -519,6 +527,7 @@ public class Main extends JavaPlugin {
 			beginReloadTeardown(
 					preparedReload,
 					runtimeStates,
+					warnUnloaded,
 					completion,
 					failure,
 					committedActivationFailure);
@@ -529,6 +538,7 @@ public class Main extends JavaPlugin {
 	private void beginReloadTeardown(
 			LootChestFiles.PreparedReload preparedReload,
 			List<ReloadRuntimeState> runtimeStates,
+			boolean warnUnloaded,
 			Runnable completion,
 			Runnable failure,
 			Runnable committedActivationFailure) {
@@ -573,6 +583,7 @@ public class Main extends JavaPlugin {
 								preparedReload,
 								runtimeStates,
 								touched,
+								warnUnloaded,
 								completion,
 								failure,
 								committedActivationFailure);
@@ -584,6 +595,7 @@ public class Main extends JavaPlugin {
 			LootChestFiles.PreparedReload preparedReload,
 			List<ReloadRuntimeState> runtimeStates,
 			IdentityHashMap<Lootchest, ReloadPhysicalSnapshot> touched,
+			boolean warnUnloaded,
 			Runnable completion,
 			Runnable failure,
 			Runnable committedActivationFailure) {
@@ -611,7 +623,7 @@ public class Main extends JavaPlugin {
 				configFiles.publishReload(preparedReload);
 				pendingReload = null;
 				clearReloadRollbackState();
-				finishCommittedReload(completion, committedActivationFailure);
+				finishCommittedReload(warnUnloaded, completion, committedActivationFailure);
 			} catch (RuntimeException | LinkageError exception) {
 				pendingReload = null;
 				getLogger().log(
@@ -650,7 +662,7 @@ public class Main extends JavaPlugin {
 		return true;
 	}
 
-	private void finishCommittedReload(Runnable completion, Runnable failure) {
+	private void finishCommittedReload(boolean warnUnloaded, Runnable completion, Runnable failure) {
 		try {
 			deleteListener.clearTrackedInventories();
 			taskRegistry.cancelAll();
@@ -664,7 +676,8 @@ public class Main extends JavaPlugin {
 			}
 
 			Messages.log("Loading chests...");
-			loadChestDefinitions(true, completion);
+			Set<String> quietUnloadedWorlds = warnUnloaded ? Set.of() : configs.quietUnloadedWorlds;
+			loadChestDefinitions(true, quietUnloadedWorlds, completion);
 		} catch (RuntimeException | LinkageError exception) {
 			getLogger().log(
 					Level.SEVERE,
@@ -954,7 +967,7 @@ public class Main extends JavaPlugin {
 		return true;
 	}
 
-	private void loadChestDefinitions(boolean forceSpawn, Runnable completion) {
+	private void loadChestDefinitions(boolean forceSpawn, Set<String> quietUnloadedWorlds, Runnable completion) {
 		chestWorkInProgress = true;
 		long startedAt = System.currentTimeMillis();
 		List<String> chestNames = new ArrayList<>(configFiles.getLoadableChestNames());
@@ -968,7 +981,7 @@ public class Main extends JavaPlugin {
 				chestName -> {
 					ChestDefinitionLoadResult result;
 					try {
-						result = loadChestDefinition(chestName);
+						result = loadChestDefinition(chestName, quietUnloadedWorlds);
 					} catch (RuntimeException | LinkageError exception) {
 						result = ChestDefinitionLoadResult.FAILED;
 						recordDefinitionFailure(chestName, "load", exception);
@@ -998,7 +1011,7 @@ public class Main extends JavaPlugin {
 				});
 	}
 
-	private ChestDefinitionLoadResult loadChestDefinition(String chestName) {
+	private ChestDefinitionLoadResult loadChestDefinition(String chestName, Set<String> quietUnloadedWorlds) {
 		String worldName = configFiles.getData().getString(DATA_CHEST_PATH + chestName + ".position.world");
 		String randomWorldName = worldName;
 		boolean savedRandomPosition = configFiles.getData().getInt(
@@ -1007,9 +1020,9 @@ public class Main extends JavaPlugin {
 		if (savedRandomPosition) {
 			randomWorldName = configFiles.getData().getString(DATA_CHEST_PATH + chestName + ".randomPosition.world");
 		}
-		if (worldName != null
-				&& LootChestUtils.isWorldLoaded(randomWorldName)
-				&& LootChestUtils.isWorldLoaded(worldName)) {
+		boolean worldLoaded = LootChestUtils.isWorldLoaded(worldName);
+		boolean randomWorldLoaded = savedRandomPosition ? LootChestUtils.isWorldLoaded(randomWorldName) : worldLoaded;
+		if (worldLoaded && randomWorldLoaded) {
 			World positionWorld = Bukkit.getWorld(worldName);
 			World randomPositionWorld = Bukkit.getWorld(randomWorldName);
 			double positionY = configFiles.getData().getDouble(
@@ -1043,11 +1056,18 @@ public class Main extends JavaPlugin {
 			trackLootChestLocation(chest);
 			return ChestDefinitionLoadResult.LOADED;
 		}
-		String unavailableWorld = !LootChestUtils.isWorldLoaded(worldName) ? worldName : randomWorldName;
+		if (!worldLoaded && (worldName == null || !quietUnloadedWorlds.contains(worldName))) {
+			warnUnavailableWorld(chestName, worldName);
+		} else if (!randomWorldLoaded && (randomWorldName == null || !quietUnloadedWorlds.contains(randomWorldName))) {
+			warnUnavailableWorld(chestName, randomWorldName);
+		}
+		return ChestDefinitionLoadResult.WORLD_UNAVAILABLE;
+	}
+
+	private void warnUnavailableWorld(String chestName, String unavailableWorld) {
 		getLogger().warning("Could not load LootChest '" + printableChestName(chestName)
 				+ "': world '" + printableText(Objects.toString(unavailableWorld, "null"), 120)
 				+ "' is not loaded.");
-		return ChestDefinitionLoadResult.WORLD_UNAVAILABLE;
 	}
 
 	private boolean isBlockYWithinWorld(World world, double y) {
@@ -1370,6 +1390,7 @@ public class Main extends JavaPlugin {
 		configFiles.setConfig("respawn_notify.Minimum_Number_Of_Players_For_Natural_Spawning", 0);
 		configFiles.setConfig("Particles.fallback_particle", "FLAME");
 		configFiles.setConfig("Scheduler.Chests_Per_Tick", 1);
+		configFiles.setConfig("Quiet_Unloaded_Worlds", List.of());
 		configFiles.setLang("Menu.particles.selected", "<#a6e3a1>Currently selected");
 		configFiles.setLang("info.title", "<#cba6f7><bold>Lootbox</bold> <#6c7086>v[Version]");
 		configFiles.setLang("info.release", "<#a6e3a1>Build <#89dceb>[Build] <#6c7086>| <#bac2de>[Artifact]");

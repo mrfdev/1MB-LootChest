@@ -162,7 +162,7 @@ definitions in an unloaded synthetic world. It uses freshly generated worlds
 and configuration under `servers/Paper-26.3/disposable-cmi/`.
 
 ```bash
-./scripts/smoke-paper-26.3.py --cmi-holograms \
+./scripts/smoke-paper-26.3.py --cmi-holograms --check-unloaded-world-warnings \
   --paper-jar /path/to/paper-26.3-263.jar --paper-build 263 \
   --paper-commit 894b2e1 --paper-sha256 949a1b05063d5bfd9ca324509d1d4726f2051e5bc81bc5f6f5d96f56f3a6e392 \
   --cmi-jar /path/to/CMI-9.8.12.0.jar --cmi-version 9.8.12.0 \
@@ -172,7 +172,7 @@ and configuration under `servers/Paper-26.3/disposable-cmi/`.
   --integration Vault 1.7.3-CMI /path/to/Vault-1.7.4.jar \
   --integration 1MB-CMIAPI-Lib 1.0.4-834 /path/to/1MB-Lib-Core-v1.0.4-834-j25-26.3.jar \
   --integration 1MB-CMIAPI-AutoSell 1.0.4-834 /path/to/1MB-Lib-AutoSell-v1.0.4-834-j25-26.3.jar \
-  target/1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar
+  target/1MB-LootChest-v2.5.9.3-233-CMI-j25-26.3.jar
 ```
 
 Run `./mvnw clean verify` first to compile the test probe. Use the artifact's
@@ -188,6 +188,11 @@ collection probe with synthetic Java and Bedrock identities. The Bolt probe
 checks a private lock with a synthetic guest. The Multiverse check loads the
 world for the four deferred definitions and verifies their activation after
 `/lc reload`, then verifies that they defer again on the next boot.
+`--check-unloaded-world-warnings` uses four synthetic definitions named
+`Halloween01` through `Halloween04`. It checks quiet startup and reload, a
+one-time `/lc reload --warn-unloaded`, warnings for an unlisted world and the
+default config, and preservation of the saved definitions. With Multiverse
+enabled it checks that each of the four chests activates after the world loads.
 Include CMI's Vault build for the AutoSell fixture. The version in its plugin
 descriptor is `1.7.3-CMI` even if the downloaded filename says `1.7.4`.
 

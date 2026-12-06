@@ -28,6 +28,7 @@ Bukkit object that cannot be deserialized is still a document-level load failure
 | `Debug` | `false` | Log verbose Lootbox diagnostic details. |
 | `ConsoleMessages` | `true` | Enable normal plugin startup/status messages. |
 | `Cooldown_Before_Plugin_Start` | `0` | Delay chest loading, in seconds, to allow worlds to load. |
+| `Quiet_Unloaded_Worlds` | `[]` | Suppress per-Lootbox unloaded-world warnings at startup and on ordinary reloads for the listed world names. |
 | `UseHologram` | `true` | Request holograms when CMI and CMILib are enabled and the CMI hologram API is available. Lootbox keeps this preference and retries on reload. |
 | `Hologram_distance_to_chest` | `1` | Extra vertical distance in blocks above the center of the container block. |
 | `RemoveEmptyChests` | `true` | Remove the physical container when it is closed empty. |
@@ -148,6 +149,21 @@ snapshots without rerolling rewards and preserves the exact disk candidate as
 disk commit succeeds. Successful but degraded reloads report rejected, deferred,
 and failed counts and point operators to `/lc audit`. The completion message is
 sent only after every batch has finished.
+
+For a seasonal world, add its exact saved world name to `Quiet_Unloaded_Worlds`
+in `config.yml` and run `/lc reload`.
+
+```yaml
+Quiet_Unloaded_Worlds:
+  - halloween
+```
+
+Deferred definitions stay saved in `data.yml` and still appear in the deferred
+count and in `/lc audit`. Other warnings, including invalid definitions and
+activation failures, still report normally. Run `/lc reload --warn-unloaded`
+to show the suppressed warnings in the server log for one reload. Once all
+worlds required by a saved Lootbox are loaded, run `/lc reload` to activate it.
+
 Restart Paper after adding or removing CMI or another integration plugin.
 
 An invalid `config.yml` or `lang.yml` fails startup without overwriting the

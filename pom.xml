@@ -20,7 +20,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <revision>2.5.9.3</revision>
-        <buildNumber>232</buildNumber>
+        <buildNumber>233</buildNumber>
         <paperVersion>26.3</paperVersion>
         <paperBuild>263</paperBuild>
         <paperChannel>STABLE</paperChannel>

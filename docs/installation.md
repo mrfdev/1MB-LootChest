@@ -5,7 +5,7 @@
 - Paper 26.3 build 263 from the `STABLE` channel.
 - Java 25 or newer; the local test runtime remains Java 27. Compile with
   the dynamically discovered installed Oracle JDK 25 and Java 25 bytecode.
-- The compatibility candidate `1MB-LootChest-v2.5.9.3-232-CMI-j25-26.3.jar`.
+- The candidate `1MB-LootChest-v2.5.9.3-233-CMI-j25-26.3.jar`.
 - Optional CMI and CMILib when holograms are required. See the
   [tested version pairs](integrations.md#cmi-and-cmilib).
 - Optional `1MB-CMIAPI-AutoSell`; collection protection was verified with
@@ -37,7 +37,7 @@ Lootbox continues without holograms when CMI or CMILib is absent.
 The latest gameplay-approved source is build 230, commit `3dc612feb28e`, preserved
 on `master` and by `1mb-lootchest-v2.5.9.3-build230-approved`. Its exact JAR and
 checksum are in the [approval record](releases/compatibility-2026-10-20.md#approval-record).
-Build 232 remains a candidate awaiting gameplay approval. Keep the approved
+Build 233 remains a candidate awaiting gameplay approval. Keep the approved
 build-230 JAR separate from the later toolchain verification JAR that reused
 build 230; their source commits and checksums differ. The prior approved
 Paper 26.2 build 225 is also retained for rollback with its matching server/data
@@ -54,13 +54,13 @@ particles use `Particles.fallback_particle` and produce a concise warning.
 ## Building from Source
 
 Build candidates on a `codex/<feature>` branch. Until the candidate is
-approved into `master`, use `codex/lootchest-cmi-hologram-compatibility`
+approved into `master`, use `codex/quiet-unloaded-world-warnings`
 as the development base. The root
 `pom.xml` is the release source of truth. Increment `buildNumber` exactly once for each shipped
 jar, then use the validated Oracle 25 compiler and Oracle 27 test workflow:
 
 ```bash
-git switch codex/lootchest-cmi-hologram-compatibility
+git switch codex/quiet-unloaded-world-warnings
 git switch -c codex/<short-feature-name>
 ./mvnw -version
 ./mvnw clean verify
