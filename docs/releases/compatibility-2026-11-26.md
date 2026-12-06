@@ -42,9 +42,10 @@ The launcher discovers these installed homes dynamically. `./mvnw clean verify`
 checks Java 25 class major 69 for plugin and test classes, and the integration
 suite checks the distributable's contents. The full build includes 120 unit
 and 17 integration tests. The launcher and smoke harness suite adds 31 Python
-tests. Run the
-[local smoke profiles](../test-server.md#current-disposable-smoke) against the
-named JAR in `target/`. Each successful profile writes a `result.json` with the
+tests. Use the `1mb-lootchest-v2.5.9.3-build232-paper-26.3` checkout and its
+test-server guide to replay this build. The maintained
+[local smoke profiles](../test-server.md#current-disposable-smoke) show the
+current candidate. Each successful profile writes a `result.json` with the
 embedded source commit, artifact and dependency checksums, and both cold-boot
 logs in `target/smoke-paper-26.3/`.
 

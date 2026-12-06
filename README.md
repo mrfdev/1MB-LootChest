@@ -51,6 +51,7 @@ Player documentation: [Lootbox on docs.1moreblock.com](https://docs.1moreblock.c
 - [Local build and JDK setup](docs/build.md)
 - [Integrations](docs/integrations.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Build 233 unloaded-world warning verification](docs/releases/unloaded-world-warnings-2026-12-06.md)
 - [Paper 263 compatibility record](docs/releases/compatibility-2026-11-26.md)
 - [CMI hologram verification on Paper 257](docs/releases/cmi-holograms-2026-11-22.md)
 - [CMI hologram verification on Paper 256](docs/releases/cmi-holograms-2026-11-19.md)

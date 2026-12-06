@@ -1,8 +1,9 @@
 # Local build and JDK setup
 
-The current candidate is build 233 on Paper 26.3 STABLE build 263. The
-[Paper 263 compatibility record](releases/compatibility-2026-11-26.md) covers the
-current target. The [Paper 257 record](releases/cmi-holograms-2026-11-22.md)
+The current candidate is build 233 on Paper 26.3 STABLE build 263. See the
+[build 233 verification record](releases/unloaded-world-warnings-2026-12-06.md)
+and the [Paper 263 compatibility record](releases/compatibility-2026-11-26.md).
+The [Paper 257 record](releases/cmi-holograms-2026-11-22.md)
 preserves the previous hologram checks. The
 [2026-11-17 verification](#oracle-jdk-patch-verification-on-2026-11-17) records
 the prior build 231 results. The

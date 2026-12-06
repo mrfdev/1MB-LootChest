@@ -202,6 +202,8 @@ whose hologram API cannot link. For the missing-dependencies check, use
 `--without-integrations` with only the same Paper options to create a fresh
 standalone instance. Both profiles keep `UseHologram: true` and check that
 LootChest reports its fallback and continues normal chest operation.
+Add `--check-unloaded-world-warnings` to either disposable fallback command to
+exercise the same warning controls.
 
 Add `--client-witness` for in-game checks. Join `127.0.0.1:32951` on each boot
 as `LootChestViewer`. The runner moves the player to the representative chest
